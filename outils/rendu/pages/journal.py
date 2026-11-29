@@ -31,9 +31,9 @@ def rendre(e, quand):
         h.append("<p class='alerte'>À saisir : " + ", ".join(dfr(d, jour=True) for d in e["manquants"]) + ".</p>")
     h.append("<h2 id='calendrier'>Calendrier</h2>" + calendrier_saison(e["calendrier"], dt.date.fromisoformat(sa["debut"]), dt.date.fromisoformat(sa["fin"]), e["aujourd_hui"]) + legende_calendrier())
     th = tableau_historique(e)
-    h.append("<h2 id='historique'>Recommandé, puis fait</h2>" + (th + "<p class='petit'>Recommandé : la recommandation publiée ce matin-là, conservée dans "
-             f"<a href='data/{E(fichier_reco(sa))}'>data/{E(fichier_reco(sa))}</a> (un commit automatique par jour). Fait : bûches saisies. "
-             "« Suivi » : feu recommandé et fait, ou pas de feu recommandé et aucun feu.</p>" if th else
+    h.append("<h2 id='historique'>Recommandé, puis utilisé</h2>" + (th + "<p class='petit'>Recommandé : la recommandation publiée ce matin-là, conservée dans "
+             f"<a href='data/{E(fichier_reco(sa))}'>data/{E(fichier_reco(sa))}</a> (un commit automatique par jour). Utilisé : bûches saisies. "
+             "« Suivi » : feu recommandé et allumé, ou pas de feu recommandé et aucun feu.</p>" if th else
              "<p class='vide'>Aucune recommandation enregistrée pour l'instant : la première sera conservée au prochain matin.</p>"))
     mo = e["meteo_observee"][::-1]
     if mo:
