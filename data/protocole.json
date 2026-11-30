@@ -1201,6 +1201,17 @@
    "evt_dans_creux": 14,
    "evt_tot": 19,
    "complet": true
+  },
+  "2026-2027": {
+   "n": 1,
+   "jours_med": 4,
+   "coeur_med": 3,
+   "jours_tot": 4,
+   "coeur_tot": 3,
+   "cycle_med": null,
+   "evt_dans_creux": 0,
+   "evt_tot": 0,
+   "complet": false
   }
  },
  "proba_evt": [
@@ -5590,7 +5601,7 @@
    12
   ]
  },
- "meteo_derniere_date": "2026-11-24",
+ "meteo_derniere_date": "2026-11-29",
  "evts_par_hiver": {
   "2024-2025": {
    "jours": 19,
@@ -5608,5 +5619,5 @@
    "heures": 0
   }
  },
- "n_saisie": 4
+ "n_saisie": 8
 }
