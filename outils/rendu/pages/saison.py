@@ -116,7 +116,7 @@ def bloc_jour(e):
     for k, v in enumerate(r):
         lib = ["hier", "aujourd'hui", "demain", JOURS_FR[v["date"].weekday()]][k]
         if k == 0:
-            bas = (f"fait · {nb(v['buches'])}" if v["saisi"] else ("à saisir" if v["a_saisir"] else "—"))
+            bas = (f"utilisé · {nb(v['buches'])}" if v["saisi"] else ("à saisir" if v["a_saisir"] else "—"))
         else:
             bas = "—" if v["feu"] is None else (f"feu · {v['buches']}" if v["feu"] else "pas de feu")
         evt = "<span class='losange' title='événement Flex D'>◆</span>" if v["evt"] else ""
@@ -261,16 +261,16 @@ def tableau_historique(e, n=None):
         fait = nb(x["fait"]) if x["fait"] is not None else ("en cours" if x["date"] >= e["aujourd_hui"] else "à saisir")
         lignes.append(f"<tr><td>{dfr(x['date'], jour=True)}</td><td>{E(_reco_court(x['reco']))}</td><td class=n>{fait}</td>"
                       f"<td class=n>{nb(x['kwh']) if x['kwh'] is not None else ''}</td><td>{suivi}</td></tr>")
-    return ("<table class='compact'><tr><th>Jour</th><th>Recommandé</th><th>Bûches faites</th><th>kWh</th><th></th></tr>" + "".join(lignes) + "</table>")
+    return ("<table class='compact'><tr><th>Jour</th><th>Recommandé</th><th>Bûches utilisées</th><th>kWh</th><th></th></tr>" + "".join(lignes) + "</table>")
 
 
 def bloc_derniers(e):
     t = tableau_historique(e, 7)
     if t:
-        corps = t + "<p class='petit'>Recommandé : verdict publié ce matin-là (historique versionné, un commit par jour). Fait : bûches saisies.</p>"
+        corps = t + "<p class='petit'>Recommandé : verdict publié ce matin-là (historique versionné, un commit par jour). Utilisé : bûches saisies.</p>"
     else:
         corps = ("<p class='vide'>Aucune recommandation enregistrée ni saisie pour l'instant. Chaque matin, la recommandation du jour est conservée ; "
-                 "il suffit d'écrire « hier 8 bûches, 62 kWh » pour la comparer à ce qui a été fait.</p>")
+                 "il suffit d'écrire « hier 8 bûches, 62 kWh » pour la comparer à ce qui a été utilisé.</p>")
     m = e["manquants"]
     if m:
         corps += f"<p class='alerte'>Jours à saisir ({len(m)}) : " + ", ".join(dfr(d) for d in m[-10:]) + (" …" if len(m) > 10 else "") + "</p>"
@@ -278,7 +278,7 @@ def bloc_derniers(e):
         corps += f"<p class='petit'>Jours à saisir : aucun (le suivi des jours manquants commence le {dfr(e['debut_suivi'])}).</p>"
     if e["kwh_attente"]:
         corps += "<p class='petit'>kWh en attente : " + ", ".join(dfr(d) for d in e["kwh_attente"]) + "</p>"
-    return bloc("Recommandé et fait", corps, "bloc-derniers", "derniers", ("journal.html#historique", "historique"))
+    return bloc("Recommandé et utilisé", corps, "bloc-derniers", "derniers", ("journal.html#historique", "historique"))
 
 
 def rendre(e, chemin, quand):
