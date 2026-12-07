@@ -186,7 +186,7 @@ def main(quand, a_faire=""):
              f"Tous les jours de feu, jours d'événement compris : allumer à <b>{_hp(max(_moins(PLAN['matin'], ch), PLAN['allumage_tot']))}</b>, "
              "même quand seul l'événement de 16 h est annoncé et que le matin est doux (journée de chauffe complète). "
              "<span class='petit'>Avant le 26 nov. : deux feux, le matin et l'après-midi.</span></li>"
-             f"<li><b>Le soir</b> : dernière charge vers {_hp(PLAN['reduire'])}, puis laisser baisser (on dort mieux au frais), sauf si le minimum prévu (nuit ou matin) est ≤ {nb(PLAN['froid_tardif'])} °C : "
+             f"<li><b>Le soir</b> : dernière charge vers {_hp(PLAN['reduire'])}, puis laisser baisser (on dort mieux au frais), sauf si le minimum prévu (nuit ou matin) est ≤ {nb(PLAN['froid_tardif']).replace('-', '−')} °C : "
              f"alors dernière charge vers {_hp(PLAN['charge_nuit'])}, feu jusque vers 21 h. Ce seuil de −15 °C est un repère raisonnable mais arbitraire, à préciser avec les kWh horaires. "
              "Un jour d'événement, on entretient au moins jusqu'à la fin de la fenêtre.</li>"
              "<li>Le plan ne change ni la décision de faire un feu ni le nombre de bûches (règles ci-dessus, sur la moyenne (max + min) / 2). "

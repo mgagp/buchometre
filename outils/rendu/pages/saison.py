@@ -98,7 +98,7 @@ def bloc_plan(v):
                      f"<td class=n>≈ {c['buches']}</td></tr>" for i, c in enumerate(f["charges"]))
     notes = [f"pour : {f['vise']}"]
     if pl["nuit_froide"]:
-        notes.append(f"minimum prévu ≤ {nb(PLAN['froid_tardif'])} °C : dernière charge vers {_hfr(PLAN['charge_nuit'])}, feu jusque vers 21 h")
+        notes.append(f"minimum prévu ≤ {nb(PLAN['froid_tardif']).replace('-', '−')} °C : dernière charge vers {_hfr(PLAN['charge_nuit'])}, feu jusque vers 21 h")
     else:
         notes.append(f"après la dernière charge, laisser baisser pour la nuit (on dort mieux au frais)")
     return ("<table class='compact'><tr><th>Heure</th><th>Un seul feu, gardé vivant</th><th>Bûches</th></tr>"
