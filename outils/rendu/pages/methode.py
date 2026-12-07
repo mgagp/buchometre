@@ -23,27 +23,31 @@ def separer_decisions(corps):
 def chauffe_reference():
     """Méthode de chauffe appliquée pendant l'hiver de référence (2023-24, bûches notées), comparée au plan de feu actuel."""
     P = PLAN
+    hp = lambda hm: f"{int(hm[:2])} h" + (f" {hm[3:]}" if hm[3:] != "00" else "")
+    seuil = f"{P['froid_tardif']:.0f}".replace("-", "−")
     lignes = [
-        ("Allumage", "vers 6 h", f"{int(P['allumage_tot'][:2])} h (au plus tôt)", "identique"),
-        ("Montée en température", "45 à 60 min", f"{P['chauffe_min']} min supposées", "le plan est plus prudent de 30 à 45 min"),
-        ("Première charge", "3 à 5 bûches selon la grosseur", "bûches réparties également (≈ 2 par charge au début)", "le plan sous-estime la première charge"),
+        ("Allumage", "vers 6 h", f"{hp(P['allumage_tot'])} (au plus tôt)", "identique"),
+        ("Montée en température", "45 à 60 min", f"{P['chauffe_min']} min", "aligné le 2026-12-06"),
+        ("Première charge", "3 à 5 bûches selon la grosseur", f"≈ {P['premiere_charge']} bûches", "aligné le 2026-12-06"),
         ("Recharges", "laisser descendre aux braises ardentes, en garder assez pour relancer, puis recharger",
-         f"≈ toutes les {P['recharge_min'] // 60} h", "compatible ; l'intervalle réel dépend du bois"),
-        ("Fin de la chauffe", "vers 18 h–19 h (on dort mieux au frais)", f"dernière charge vers {P['reduire'].replace(':00', ' h')}", "le plan chauffe environ 1 h de plus"),
-        ("Chauffe tardive", "jusque vers 21 h si la journée est à −15 °C ou plus froid",
-         f"dernière charge vers {P['charge_nuit'].replace(':', ' h ')} si la nuit prévue est ≤ {P['nuit_froide']:.0f} °C".replace("-", "−"),
-         "seuil différent : nuit ≤ −10 °C (plus fréquent) contre journée ≤ −15 °C"),
+         f"1 à {P['recharge_max']} bûches ≈ toutes les {P['recharge_min'] // 60} h", "compatible ; l'intervalle réel dépend du bois"),
+        ("Fin de la chauffe", "vers 18 h–19 h (on dort mieux au frais)", f"dernière charge vers {hp(P['reduire'])}", "aligné le 2026-12-06"),
+        ("Chauffe tardive", "jusque vers 21 h par grand froid",
+         f"dernière charge vers {hp(P['charge_nuit'])} si le minimum prévu (nuit ou matin) est ≤ {seuil} °C",
+         f"aligné le 2026-12-06 ; {seuil} °C est un repère arbitraire, ajustable"),
+        ("Jour d'événement", "—", "feu entretenu jusqu'à la fin de la fenêtre", "règle du 2026-11-26, inchangée"),
     ]
     return ("<h2 id='chauffe-reference'>Méthode de chauffe de l'hiver de référence</h2>"
             "<p>Pendant l'hiver 2023-24, celui des bûches notées (102 jours mesurés), le feu a été conduit ainsi, le plus rigoureusement possible : "
             "allumage vers 6 h ; 45 à 60 min pour atteindre la température optimale ; une première charge de 3 à 5 bûches selon leur grosseur ; "
             "on laisse ensuite le bois se consumer jusqu'aux braises ardentes, en quantité suffisante pour relancer facilement, puis on recharge pour garder "
-            "la température optimale ; chauffe toute la journée, arrêt vers 18 h–19 h ; jusque vers 21 h si la journée est à −15 °C ou plus froid.</p>"
+            "la température optimale ; chauffe toute la journée, arrêt vers 18 h–19 h ; jusque vers 21 h par grand froid, vers −15 °C ou plus froid.</p>"
             "<p>Le coefficient du modèle (≈ 4,9 kWh évités par bûche) a été mesuré avec cette méthode : il en inclut le démarrage et l'arrêt en soirée.</p>"
             "<table><tr><th>Étape</th><th>Hiver de référence</th><th>Plan de feu actuel (<code>plan_feu</code>)</th><th>Écart</th></tr>" +
             "".join(f"<tr><td>{E(a)}</td><td>{E(b)}</td><td>{E(c)}</td><td>{E(d)}</td></tr>" for a, b, c, d in lignes) + "</table>"
-            "<p class='petit'>Le plan de feu ne change ni la décision ni le nombre de bûches. Un ajustement de la dernière charge (seuil de −15 °C sur la "
-            "journée plutôt que −10 °C sur la nuit) est à l'étude ; tant qu'il n'est pas décidé, le plan reste celui du 2026-11-26.</p>")
+            "<p class='petit'>Depuis le 2026-12-06, le plan de feu suit cette conduite. Il ne change ni la décision ni le nombre de bûches. "
+            "Le seuil de −15 °C de la chauffe tardive (minimum prévu, nuit ou matin) n'est pas une observation : c'est un repère raisonnable mais arbitraire, "
+            "un paramètre ajustable (<code>PLAN[\"froid_tardif\"]</code>) à préciser avec les données horaires.</p>")
 
 
 def rendre(sortie, quand, e=None):

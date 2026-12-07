@@ -221,7 +221,7 @@ def etat(saison, aujourd_hui=None):
             if j is not None:
                 suiv = PV["jours"].get(d + J) or {}
                 hs = info.get("heure_min_suivante")
-                j = dict(j, tmax=info.get("tmax"), tmin_nuit=suiv.get("tmin"),
+                j = dict(j, tmax=info.get("tmax"), tmin_matin=info.get("tmin"), tmin_nuit=suiv.get("tmin"),
                          creux_soir=bool(hs and hs["a"].date() == d and hs["a"].hour >= 18))
             v = RG.recommander(d, j, plages.get(d, []), st_, reserve(d), ecart_plan, P, saison, frein)
             st_ -= v["buches"]

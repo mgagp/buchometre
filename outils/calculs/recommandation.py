@@ -38,7 +38,7 @@ def besoin_fenetre(dj, H, cdj):
 def part_fenetre(plage, H):
     """Part de la chaleur d'une bûche livrée dans la fenêtre (décision de Marc du 2026-11-26) :
     événement de l'après-midi (16 h-20 h, feu allumé à 6 h et déjà à pleine chaleur) → part_buche_dans_fenetre (0,7) ;
-    événement du matin (6 h-10 h, allumé à 6 h, pleine chaleur vers 7 h 30) → part_buche_dans_fenetre_matin (0,55).
+    événement du matin (6 h-10 h, allumé à 6 h, pleine chaleur vers 7 h) → part_buche_dans_fenetre_matin (0,55).
     Plage inconnue (hiver simulé sans données HQ) : la valeur du matin, prudente (la plupart des événements Flex D
     tombent le matin)."""
     if plage and plage[:5] >= "12:00":
@@ -130,17 +130,20 @@ def creux(js, H):
     return runs
 
 
-# Plan de feu (issue #10 ; un seul feu continu depuis la décision de Marc du 2026-11-26) : points de départ,
-# à ajuster avec les retours de confort de Marc.
+# Plan de feu (issue #10 ; un seul feu continu depuis le 2026-11-26 ; conduite de l'hiver de référence, décision du 2026-12-06).
+# Heures et seuils : points de départ, à ajuster avec le confort et les kWh horaires.
 PLAN = {
-    "chauffe_min": 90,        # un feu met ≈ 1 h 30 à atteindre sa température optimale : allumer 1 h 30 avant le moment visé
+    "chauffe_min": 60,        # 45 à 60 min pour atteindre la température optimale (hiver de référence) : allumer 1 h avant le moment visé
     "matin": "06:00",         # creux du petit matin et fenêtre Flex D de 6 h (moment visé)
-    "allumage_tot": "06:00",  # heure d'allumage au plus tôt, réaliste pour Marc (cadran à 5 h 30) : prime sur la règle des 1 h 30
+    "allumage_tot": "06:00",  # heure d'allumage au plus tôt, réaliste pour Marc (cadran à 5 h 30) : prime sur la règle de l'heure
     "seuil_doux": -1.0,       # max prévu ≥ −1 °C : signalé (champ « doux »), sans effet sur les heures
-    "recharge_min": 120,      # un seul feu gardé vivant : recharger ≈ toutes les 2 h, jamais jusqu'aux braises
-    "reduire": "19:00",       # dernière charge, puis réduire vers 19 h (sommeil, étage) …
-    "nuit_froide": -10.0,     # … sauf si le min prévu de la nuit est ≤ −10 °C : dernière charge vers 21 h 30
-    "charge_nuit": "21:30",
+    "premiere_charge": 4,     # première charge : 4 bûches (3 à 5 selon la grosseur)
+    "recharge_max": 2,        # puis 1 à 2 bûches par recharge
+    "recharge_min": 120,      # laisser descendre aux braises ardentes (assez pour relancer), puis recharger : ≈ toutes les 2 h
+    "reduire": "18:00",       # dernière charge vers 18 h : arrêt de la chauffe vers 18 h–19 h (on dort mieux au frais) …
+    "froid_tardif": -15.0,    # … sauf si le minimum prévu (nuit ou matin) est ≤ −15 °C : repère raisonnable mais arbitraire,
+                              #     paramètre ajustable, à préciser avec les données horaires …
+    "charge_nuit": "20:30",   # … alors dernière charge vers 20 h 30 (feu jusque vers 21 h)
 }
 
 
@@ -171,24 +174,27 @@ def _de_minutes(m):
 
 def plan_feu(n, regle, plages, jour):
     """Heures du feu pour un jour où la règle en brûle n (le total ne change pas).
-    Un seul feu continu, gardé vivant toute la journée par des recharges régulières (décision de Marc du 2026-11-26 :
-    en 2023-24, le feu restait vivant toute la journée, jamais jusqu'aux braises entre deux fenêtres).
-    Tout jour de feu s'allume à 6 h (PLAN["allumage_tot"]), même un jour où seul l'événement de 16 h est annoncé
-    (décision de Marc du 2026-11-26 : un jour d'événement est une journée de chauffe complète).
-    Dernière charge vers 19 h, ou vers 21 h 30 si la nuit qui suit est ≤ −10 °C ; les bûches sont réparties sur les recharges.
-    jour : {tmax, tmin_nuit (min prévu de la nuit qui suit), creux_soir (le creux de cette nuit tombe avant minuit)}.
+    Un seul feu continu (décision du 2026-11-26), conduit comme pendant l'hiver de référence (décision du 2026-12-06) :
+    allumage à 6 h (PLAN["allumage_tot"]), même un jour où seul l'événement de 16 h est annoncé ; pleine chaleur ≈ 1 h après ;
+    première charge de 4 bûches (3 à 5), puis 1 à 2 bûches par recharge, ≈ toutes les 2 h (laisser descendre aux braises
+    ardentes, puis recharger) ; dernière charge vers 18 h, ou vers 20 h 30 si le minimum prévu (nuit ou matin) est ≤ −15 °C ;
+    un jour d'événement, on entretient au moins jusqu'à la fin de la dernière fenêtre.
+    jour : {tmax, tmin_matin (min du jour : nuit qui précède), tmin_nuit (min prévu de la nuit qui suit),
+            creux_soir (le creux de cette nuit tombe avant minuit)}.
     → {feux: [{feu, allumer, derniere_charge, baisser, buches, vise, charges: [{heure, buches}]}], doux, nuit_froide, creux_soir}
-    ou None. « feux » garde la forme d'une liste (un seul élément) pour les lecteurs de data/recommandation.json."""
+    ou None. « nuit_froide » (nom gardé pour les lecteurs de data/recommandation.json) = chauffe tardive (min ≤ −15 °C).
+    « feux » garde la forme d'une liste (un seul élément)."""
     if not n:
         return None
     P = PLAN; j = jour or {}
-    tmax, tnuit = j.get("tmax"), j.get("tmin_nuit")
+    tmax = j.get("tmax")
+    mins = [x for x in (j.get("tmin_matin"), j.get("tmin_nuit")) if x is not None]
+    tfroid = min(mins) if mins else None
     doux = tmax is not None and tmax >= P["seuil_doux"]
-    froide = tnuit is not None and tnuit <= P["nuit_froide"]
+    froide = tfroid is not None and tfroid <= P["froid_tardif"]
     soir = bool(j.get("creux_soir"))
     plages = sorted(plages or [])
-    matin = max(_moins(P["matin"], P["chauffe_min"]), P["allumage_tot"])
-    allumer = matin
+    allumer = max(_moins(P["matin"], P["chauffe_min"]), P["allumage_tot"])
     if plages:
         vise = "journée complète ; fenêtre" + ("s" if len(plages) > 1 else "") + " Flex D " + " et ".join(plage_fr(p) for p in plages)
         if plages[0][:5] < "12:00":
@@ -199,13 +205,22 @@ def plan_feu(n, regle, plages, jour):
     if plages:
         dern = max(dern, _moins(plages[-1].split("-")[1], 60))  # entretenir jusqu'à la fin de la dernière fenêtre
     if froide:
-        vise += f" ; nuit prévue à {fmt(tnuit)} °C : pas de réduction à {_h(P['reduire'])}"
+        vise += f" ; minimum prévu à {fmt(tfroid)} °C : chauffe jusque vers {_h(_plus_min(dern, 30))}"
     t0, t1 = _minutes(allumer), _minutes(dern)
-    m = max(1, min(n, math.ceil((t1 - t0) / P["recharge_min"]) + 1))
-    heures = [_de_minutes(t0 + (t1 - t0) * i / (m - 1)) if m > 1 else allumer for i in range(m)]
-    par = [n // m + (1 if i < n % m else 0) for i in range(m)]
-    charges = [{"heure": h, "buches": b} for h, b in zip(heures, par)]
-    feux = [{"feu": "feu continu", "allumer": allumer, "derniere_charge": heures[-1], "baisser": heures[-1], "buches": n,
+    premiere = min(n, P["premiere_charge"])
+    reste = n - premiere
+    places = max(1, (t1 - t0) // P["recharge_min"])          # recharges possibles jusqu'à la dernière charge
+    k = min(places, reste) if reste else 0
+    if k and reste > k * P["recharge_max"]:
+        k = places                                            # beaucoup de bûches : toutes les recharges (parfois plus de 2)
+    if k and 2 * k >= places:
+        heures = [_de_minutes(t0 + (t1 - t0) * i / k) for i in range(1, k + 1)]   # recharges étalées jusqu'à la dernière charge
+    else:
+        heures = [_de_minutes(t0 + P["recharge_min"] * i) for i in range(1, k + 1)]  # peu de bûches : le feu s'arrête plus tôt
+    par = [reste // k + (1 if i < reste % k else 0) for i in range(k)] if k else []
+    charges = [{"heure": allumer, "buches": premiere}] + [{"heure": h, "buches": b} for h, b in zip(heures, par)]
+    der = charges[-1]["heure"]
+    feux = [{"feu": "feu continu", "allumer": allumer, "derniere_charge": der, "baisser": der, "buches": n,
              "vise": vise, "charges": charges}]
     return {"feux": feux, "doux": doux, "nuit_froide": froide, "creux_soir": soir}
 
@@ -216,13 +231,15 @@ def texte_plan(pl):
         return ""
     f = pl["feux"][0]; ch = f["charges"]
     x = f"un seul feu gardé vivant : allumer vers {_h(f['allumer'])} ({f['vise']})"
+    x += f", ≈ {ch[0]['buches']} bûches à l'allumage"
     if len(ch) > 1:
         q = sorted({c["buches"] for c in ch[1:]})
         qt = f"{q[0]}" if len(q) == 1 else f"{q[0]} à {q[-1]}"
-        x += f", ≈ {ch[0]['buches']} bûches à l'allumage, puis {qt} bûche{'s' if q[-1] > 1 else ''} toutes les ≈ {PLAN['recharge_min'] // 60} h"
+        x += (f", puis {qt} bûche{'s' if q[-1] > 1 else ''} à chaque recharge, ≈ toutes les {PLAN['recharge_min'] // 60} h "
+              "(laisser descendre aux braises ardentes)")
         x += f" ; dernière charge vers {_h(f['derniere_charge'])}"
     x += f" (≈ {f['buches']} bûches en tout)"
-    x += ", puis réduire pour la nuit" if f["derniere_charge"] <= PLAN["reduire"] else ""
+    x += ", feu jusque vers " + _h(_plus_min(f["derniere_charge"], 30)) if pl["nuit_froide"] else ", puis laisser baisser pour la nuit"
     return x
 
 
@@ -259,7 +276,7 @@ def recommander(d, jour, plages, stock, reserve, ecart_plan, P, saison, frein=Fa
                + str(sum(buches_evt(dj, H, kb, cdj, p) for p in plages))) if dj is not None else ""
         return {"feu": True, "buches": n, "regle": "1", "moment": texte_plan(pl), "plan": pl, "evenement": evt,
                 "raison": f"événement Flex D annoncé ({evt}) : journée de chauffe complète, environ {n} bûches{fen} ; "
-                          f"un seul feu gardé vivant, allumé environ 1 h 30 avant (pas avant {_h(PLAN['allumage_tot'])})"
+                          f"un seul feu gardé vivant, allumé environ 1 h avant (pas avant {_h(PLAN['allumage_tot'])})"
                           + ("" if t is not None else " (prévision indisponible : quantité par défaut)")}
     if t is None:
         return {"feu": None, "buches": 0, "regle": "", "moment": "", "plan": None, "evenement": "",

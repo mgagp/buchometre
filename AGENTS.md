@@ -146,17 +146,21 @@ Archives avec son tableau de bord figé. À revoir à ce moment : inventaire de 
   jusqu'à 12 bûches ; surplus libéré dès le 1er janvier ; 50 bûches sous le plan → événements seulement.
   Une seule implémentation : `outils/calculs/recommandation.py`. Le plan = la règle appliquée à la météo réelle
   depuis l'inventaire ; la projection = la règle sur la prévision, puis la dépense moyenne des 3 hivers simulés.
-- Moment du feu (issue #10, révisé le 2026-11-26) : un seul feu gardé vivant toute la journée, rechargé ≈ toutes les 2 h
-  (bûches réparties sur les recharges). Allumer ≈ 1 h 30 avant le moment visé, mais pas avant 6 h (`PLAN["allumage_tot"]`) :
-  tout jour de feu s'allume à 6 h (pleine chaleur vers 7 h 30), même avec le seul événement de 16 h ;
-  dernière charge vers 19 h, puis réduire, sauf nuit ≤ −10 °C (dernière charge vers 21 h 30).
+- Moment du feu (issue #10, révisé le 2026-11-26 et le 2026-12-06) : un seul feu gardé vivant toute la journée, conduit
+  comme pendant l'hiver de référence. Allumer ≈ 1 h avant le moment visé (montée de 60 min), mais pas avant 6 h
+  (`PLAN["allumage_tot"]`) : tout jour de feu s'allume à 6 h (pleine chaleur vers 7 h), même avec le seul événement de 16 h ;
+  première charge de 4 bûches (3 à 5), puis 1 à 2 bûches par recharge ≈ toutes les 2 h (braises ardentes) ; dernière charge
+  vers 18 h, puis laisser baisser ; chauffe tardive (dernière charge vers 20 h 30, feu jusque vers 21 h) seulement si le
+  minimum prévu, nuit ou matin, est ≤ −15 °C (`PLAN["froid_tardif"]`). Ce seuil est un repère raisonnable mais arbitraire,
+  pas une observation : paramètre ajustable, à préciser avec les kWh horaires. Un jour d'événement, le feu est entretenu
+  jusqu'à la fin de la fenêtre. Le champ `nuit_froide` de `data/recommandation.json` signale la chauffe tardive.
   Part de la chaleur d'une bûche livrée dans la fenêtre : 55 % le matin, 70 % l'après-midi.
 - Méthode de chauffe de l'hiver de référence (2023-24, précisée par Marc le 2026-12-06 ; page Méthode, `#chauffe-reference`) :
   allumage vers 6 h ; 45 à 60 min avant la température optimale ; première charge de 3 à 5 bûches selon la grosseur ; laisser
   se consumer jusqu'aux braises ardentes (assez pour relancer), puis recharger pour garder la température optimale ; chauffe
   toute la journée, arrêt vers 18 h–19 h (on dort mieux au frais) ; jusque vers 21 h si la journée est à −15 °C ou plus froid.
-  Le coefficient de 4,9 kWh/bûche inclut cette conduite. Écarts avec `plan_feu` : montée supposée de 90 min, charges égales,
-  dernière charge à 19 h, et chauffe tardive déclenchée par une nuit ≤ −10 °C (et non une journée ≤ −15 °C) : ajustement à décider.
+  Le coefficient de 4,9 kWh/bûche inclut cette conduite. `plan_feu` la suit depuis le 2026-12-06 (décision
+  `2026-12-06-plan-de-feu-hiver-reference`) ; seuls le seuil de −15 °C (arbitraire) et l'intervalle des recharges restent à préciser.
   La décision et le nombre de bûches restent calculés sur la moyenne (max + min) / 2.
 - kWh horaires (issue #13, décision du 2026-12-06) : 5 blocs par jour ; la page Méthode (`#calibration`) compare les hypothèses
   (facteur de pointe 1,25, fenêtre couverte à 100 % un jour d'événement) aux mesures. Elles ne changent pas les décisions ;

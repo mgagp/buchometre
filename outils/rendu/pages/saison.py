@@ -98,12 +98,13 @@ def bloc_plan(v):
                      f"<td class=n>≈ {c['buches']}</td></tr>" for i, c in enumerate(f["charges"]))
     notes = [f"pour : {f['vise']}"]
     if pl["nuit_froide"]:
-        notes.append(f"nuit prévue ≤ {nb(PLAN['nuit_froide'])} °C : dernière charge vers {_hfr(PLAN['charge_nuit'])}")
+        notes.append(f"minimum prévu ≤ {nb(PLAN['froid_tardif'])} °C : dernière charge vers {_hfr(PLAN['charge_nuit'])}, feu jusque vers 21 h")
     else:
-        notes.append(f"après la dernière charge, réduire pour la nuit (étage, sommeil)")
+        notes.append(f"après la dernière charge, laisser baisser pour la nuit (on dort mieux au frais)")
     return ("<table class='compact'><tr><th>Heure</th><th>Un seul feu, gardé vivant</th><th>Bûches</th></tr>"
-            + lignes + "</table>" + f"<p class='petit'>Plan de feu : allumer ≈ 1 h 30 avant le moment visé, pas avant {_hfr(PLAN['allumage_tot'])}, "
-            f"puis recharger ≈ toutes les {PLAN['recharge_min'] // 60} h sans laisser tomber aux braises{E(''.join(' ; ' + x for x in notes))}. "
+            + lignes + "</table>" + f"<p class='petit'>Plan de feu : allumer ≈ {PLAN['chauffe_min'] // 60} h avant le moment visé, pas avant {_hfr(PLAN['allumage_tot'])}, "
+            f"≈ {PLAN['premiere_charge']} bûches à l'allumage, puis 1 à {PLAN['recharge_max']} bûches à chaque recharge, ≈ toutes les {PLAN['recharge_min'] // 60} h, "
+            f"quand il reste des braises ardentes{E(''.join(' ; ' + x for x in notes))}. "
             "Heures à ajuster selon le confort ; le nombre de bûches vient de la règle.</p>")
 
 

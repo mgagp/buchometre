@@ -177,16 +177,18 @@ def main(quand, a_faire=""):
     def _hp(hm):
         return f"{int(hm[:2])} h" + (f" {hm[3:]}" if hm[3:] != "00" else "")
     ch = PLAN["chauffe_min"]
-    h.append("<h2 id='moment'>Le moment du feu (23 nov. 2026, révisé le 26 nov.)</h2><ul>"
-             f"<li><b>Un feu met ≈ {ch // 60} h {ch % 60:02d} à donner sa pleine chaleur</b> : on allume ce temps-là avant le moment visé, événements compris, "
+    h.append("<h2 id='moment'>Le moment du feu (23 nov. 2026, révisé les 26 nov. et 6 déc.)</h2><ul>"
+             f"<li><b>Un feu met ≈ {ch // 60} h{f' {ch % 60:02d}' if ch % 60 else ''} à donner sa pleine chaleur</b> (45 à 60 min pendant l'hiver de référence) : on allume ce temps-là avant le moment visé, événements compris, "
              f"mais jamais avant <b>{_hp(PLAN['allumage_tot'])}</b> (heure réaliste pour Marc). Le matin, la pleine chaleur arrive donc vers {_hp(_plus_min(PLAN['allumage_tot'], ch))}.</li>"
              f"<li><b>Un seul feu, gardé vivant toute la journée</b> (décision du 26 nov. ; c'est ce que Marc faisait en 2023-24, jamais jusqu'aux braises entre deux fenêtres) : "
-             f"on allume une fois, puis on recharge ≈ toutes les {PLAN['recharge_min'] // 60} h ; les bûches de la journée sont réparties sur les recharges. "
+             f"on allume avec ≈ {PLAN['premiere_charge']} bûches (3 à 5 selon la grosseur), on laisse descendre aux braises ardentes, puis on recharge de 1 à {PLAN['recharge_max']} bûches "
+             f"≈ toutes les {PLAN['recharge_min'] // 60} h. "
              f"Tous les jours de feu, jours d'événement compris : allumer à <b>{_hp(max(_moins(PLAN['matin'], ch), PLAN['allumage_tot']))}</b>, "
              "même quand seul l'événement de 16 h est annoncé et que le matin est doux (journée de chauffe complète). "
              "<span class='petit'>Avant le 26 nov. : deux feux, le matin et l'après-midi.</span></li>"
-             f"<li><b>La nuit</b> : dernière charge vers {_hp(PLAN['reduire'])}, puis réduire pour ne pas surchauffer l'étage pendant le sommeil, sauf si le min prévu de la nuit est ≤ {nb(PLAN['nuit_froide'])} °C : "
-             f"alors dernière charge vers {_hp(PLAN['charge_nuit'])}. Un jour d'événement, on entretient au moins jusqu'à la fin de la fenêtre.</li>"
+             f"<li><b>Le soir</b> : dernière charge vers {_hp(PLAN['reduire'])}, puis laisser baisser (on dort mieux au frais), sauf si le minimum prévu (nuit ou matin) est ≤ {nb(PLAN['froid_tardif'])} °C : "
+             f"alors dernière charge vers {_hp(PLAN['charge_nuit'])}, feu jusque vers 21 h. Ce seuil de −15 °C est un repère raisonnable mais arbitraire, à préciser avec les kWh horaires. "
+             "Un jour d'événement, on entretient au moins jusqu'à la fin de la fenêtre.</li>"
              "<li>Le plan ne change ni la décision de faire un feu ni le nombre de bûches (règles ci-dessus, sur la moyenne (max + min) / 2). "
              "Heures et seuils : points de départ, à ajuster selon le confort. L'heure du min affichée vient de la prévision horaire d'EC (24 h), sinon d'Open-Meteo, marqué « (modèle) ».</li>"
              "<li>Pourquoi le petit matin : sur trois hivers (Ste-Anne-de-Bellevue), le creux de la nuit tombe entre 4 h et 8 h une nuit sur deux, en soirée une nuit sur cinq ; "
