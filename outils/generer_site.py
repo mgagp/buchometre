@@ -40,7 +40,7 @@ def main():
     e = calc_saison.etat(cour)
     p_saison.rendre(e, "index.html", quand)
     journal.rendre(e, quand)
-    methode.rendre(sortie, quand)
+    methode.rendre(sortie, quand, e)
     arch = saisons.archivees()
     for s in arch:  # saisons de suivi terminées : tableau de bord figé
         if s["type"] == "suivi":

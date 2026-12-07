@@ -7,7 +7,7 @@ Journal ; exporté dans rapports/data/saison_courante.json et rapports/data/reco
 """
 import csv, json, os, datetime as dt
 from chemins import DATA, SOURCES
-from calculs import protocole, prevision, saisons
+from calculs import protocole, prevision, saisons, horaire
 from calculs import meteo as meteo_obs
 from calculs import recommandation as RG
 
@@ -316,6 +316,7 @@ def etat(saison, aujourd_hui=None):
         "meteo_libelle": meteo_obs.LIBELLE,
         "calendrier": cal, "courbe": courbe,
         "regles": {k: H[k] for k in ("regle_seuil_coeur", "regle_max_coeur", "regle_liberation", "regle_buches_evt")},
+        "horaire": horaire.etat(saison, plages),  # kWh horaires en 5 blocs (export CSV Hydro-Québec)
     }
 
 

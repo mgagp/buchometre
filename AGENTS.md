@@ -45,14 +45,15 @@ puis jours les plus froids), avec un stock de bois limité.
   **`data/saisons.json`** (saisons, dates, saison courante), **`data/recommandations_2026-2027.csv`** (historique :
   une ligne par matin, écrite et commitée par le workflow, ne pas modifier à la main), **`data/meteo_observee_2026-2027.csv`**
   (météo observée de la saison : `date,station,min,max,moyenne,source,heure_min`, 30 derniers jours retéléchargés chaque matin
-  et commités par le workflow ; ne pas modifier à la main) et les CSV/JSON dérivés.
+  et commités par le workflow ; ne pas modifier à la main), **`data/kwh_blocs_2026-2027.csv`** (kWh horaires d'Hydro-Québec agrégés
+  en 5 blocs par jour, écrit par `outils/importer_horaire.py` ; ne pas modifier à la main) et les CSV/JSON dérivés.
 - `outils/calculs/` (données → chiffres, **aucun HTML**) : `preparer_donnees.py` (2023-24, modèle, téléchargements),
   `protocole.py` (météo, creux, simulation), `inventaire.py`, `saison.py` (état de la saison à une date),
   `recommandation.py` (**source canonique** : règle de budget, creux froids, verdict du jour ; la simulation l'utilise aussi ;
   `PLAN` et `plan_feu()` : allumage, recharges et dernière charge, sans effet sur la décision),
   `prevision.py` (Environnement Canada, Open-Meteo en secours ; heure du min : horaire EC sur 24 h, sinon Open-Meteo « (modèle) »), `meteo.py` (**météo observée canonique** : EC
   Ste-Anne-de-Bellevue 1, repli Montréal-Trudeau, puis Open-Meteo étiqueté « estimation par modèle » ; moyenne = (max + min) / 2),
-  `valider_saisie.py`, `saisons.py`.
+  `valider_saisie.py`, `saisons.py`, `horaire.py` (export horaire HQ → 5 blocs ; indicateurs : couverture par tranche, profils, calibration).
 - `outils/rendu/` (chiffres → HTML, **aucune couleur**) : `gabarit.py` (en-tête, menu, liens, redirections),
   `composants.py` (bloc, jauge, barre de temps, calendrier…), `graphes.py` (SVG, couleurs par variables du thème),
   `pages/` (un module par section : `saison`, `journal`, `strategie`, `methode`, `archives_2023`).
@@ -68,6 +69,31 @@ puis jours les plus froids), avec un stock de bois limité.
   `GITHUB_TOKEN`, un seul commit, aucun si rien n'a changé) : faire `git pull` avant de pousser une saisie.
 - Essai à une autre date : `BUCHOMETRE_DATE=2026-12-15 python outils/generer_site.py` (dans une copie, avec de fausses données).
 
+## Importer un export horaire Hydro-Québec (source normale des kWh)
+L'export CSV horaire de l'Espace client (« Portrait de ma consommation », affichage par heure, Télécharger) est la source
+normale des kWh. Format d'origine : ISO-8859-1, séparateur `;`, décimales avec virgule ; colonnes
+`Contrat;Date et heure;kWh bas;kWh Haut;Code de consommation;Température moyenne (°C);Code de température`
+(« kWh Haut » : consommation au prix de pointe, donc > 0 seulement un jour d'événement).
+
+    python3 outils/importer_horaire.py CHEMIN/export.csv [autre.csv …] [--essai]
+
+- **Le fichier brut reste hors du dépôt** (numéro de contrat, horaires du ménage) : l'outil refuse un fichier placé dans le
+  dépôt. Seul l'agrégat `data/kwh_blocs_AAAA-AAAA.csv` est versionné : `date,kwh,kwh_0_6,kwh_6_10,kwh_10_16,kwh_16_20,kwh_20_24,
+  kwh_haut,kwh_min_h,t_6_10,t_16_20,heures,qualite` (blocs 0–6, 6–10, 10–16, 16–20, 20–24 h ; kWh = bas + haut ;
+  `kwh_min_h` = plus petite heure, charge de base ; `t_*` = température d'HQ dans la fenêtre ; `qualite` = codes de relève).
+- **Convention : un export fourni seul = 0 bûche** pour ces jours. Les bûches viennent seulement des messages de Marc
+  (« hier 8 bûches »). Les jours absents de la saisie sont ajoutés : `buches=0`, `kwh` = total de l'export,
+  `evenement_hq` = oui si « kWh Haut » > 0, sinon non, `jour_temoin=non`, remarque « export horaire HQ ».
+- **Chevauchements** : un jour déjà saisi n'est jamais modifié. Ses kWh sont comparés à l'export (tolérance 0,05 kWh,
+  l'arrondi) ainsi que l'événement ; un écart est rapporté pour validation par Marc, puis corrigé à la main s'il le confirme.
+  Seul un kWh vide est complété. Deux exports qui se recouvrent et diffèrent : le jour est écarté et signalé.
+- **Jours incomplets** (moins d'heures que prévu : 24, ou 23 / 25 aux changements d'heure ; valeurs manquantes) et
+  jour en cours : écartés et signalés. Données aux 15 min : regroupées par heure.
+- Jours hors de la saison courante (saisons passées) : blocs seulement, dans `data/kwh_blocs_AAAA-AAAA.csv` de leur hiver.
+- `--essai` imprime le rapport sans rien écrire. Le rapport liste : jours ajoutés, jours concordants, écarts à valider, jours écartés.
+- Ensuite : régénérer, vérifier, un commit (« Import horaire du … au … »), push. Les bûches d'un jour de feu suivent par message
+  (mettre à jour la ligne, ne pas la dupliquer).
+
 ## Ajouter une saisie
 Une ligne par jour dans `data/saisie_2026-2027.csv`, même sans feu, UTF-8, virgules :
 
@@ -75,7 +101,7 @@ Une ligne par jour dans `data/saisie_2026-2027.csv`, même sans feu, UTF-8, virg
     2026-12-08,5,61,oui,non,,feu allumé 5 h 30 pour l'événement du matin
     2026-12-01,0,72,non,non,330,tas recompté
 
-- `date` AAAA-MM-JJ ; `buches` nombre ; `kwh` consommation du jour (Espace client Hydro-Québec), **peut rester vide**
+- `date` AAAA-MM-JJ ; `buches` nombre ; `kwh` consommation du jour (normalement remplie par l'import horaire), **peut rester vide**
   et être complété plus tard (mettre à jour la ligne, ne pas la dupliquer) ; `evenement_hq` oui/non ;
   `jour_temoin` oui si jour froid volontairement sans feu ; `stock_compte` facultatif (recomptage réel) ; `remarque` libre.
 - Une valeur inconnue reste vide : ne jamais inventer un chiffre. Les jours sans ligne sont signalés à partir du 1er déc.
@@ -126,4 +152,8 @@ Archives avec son tableau de bord figé. À revoir à ce moment : inventaire de 
   dernière charge vers 19 h, puis réduire, sauf nuit ≤ −10 °C (dernière charge vers 21 h 30).
   Part de la chaleur d'une bûche livrée dans la fenêtre : 55 % le matin, 70 % l'après-midi.
   La décision et le nombre de bûches restent calculés sur la moyenne (max + min) / 2.
-- Limite connue : la prime d'événement réelle n'est pas mesurée (il faudrait les kWh horaires).
+- kWh horaires (issue #13, décision du 2026-12-06) : 5 blocs par jour ; la page Méthode (`#calibration`) compare les hypothèses
+  (facteur de pointe 1,25, fenêtre couverte à 100 % un jour d'événement) aux mesures. Elles ne changent pas les décisions ;
+  la couverture mesurée ne remplace l'hypothèse qu'à partir de 6 fenêtres d'événement avec feu. Recalage du modèle journalier :
+  à décider à la mi-janvier (décision 5 de l'issue #13).
+- Limite connue : la prime d'événement réelle n'est pas encore comptée dans les $ du tableau de bord.

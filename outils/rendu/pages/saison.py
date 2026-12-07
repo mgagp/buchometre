@@ -5,6 +5,7 @@ Lit l'état calculé par calculs/saison.py ; n'effectue aucun calcul métier.
 import html
 from rendu import graphes as svg
 from rendu.gabarit import page
+from rendu import horaire as rh
 from calculs.recommandation import PLAN  # heure d'allumage au plus tôt (issue #10), affichée telle quelle
 from rendu.composants import (bloc, jauge, barre_temps, mini_barre, calendrier_saison, legende_calendrier,
                               nb, argent, dfr, JOURS_FR)
@@ -210,6 +211,7 @@ def bloc_evenements(e):
     hist = " ; ".join(f"{n} en {h}" for h, n in e["evts_historique"].items())
     if not e["evenements"]:
         corps += f"<p class='vide'>Aucun événement pour l'instant : la saison Flex D va du {dfr(f0)} au {dfr(f1, annee=True)}.</p>"
+    corps += rh.lignes_evenements(e.get("horaire") or {"n": 0})
     corps += f"<p class='petit'>Données ouvertes d'Hydro-Québec (offre Flex D). Historique : {hist}. Couvert = feu saisi ce jour-là.</p>"
     return bloc("Événements de pointe Flex D", corps, "bloc-evt", "evenements")
 
@@ -270,7 +272,7 @@ def bloc_derniers(e):
         corps = t + "<p class='petit'>Recommandé : verdict publié ce matin-là (historique versionné, un commit par jour). Utilisé : bûches saisies.</p>"
     else:
         corps = ("<p class='vide'>Aucune recommandation enregistrée ni saisie pour l'instant. Chaque matin, la recommandation du jour est conservée ; "
-                 "il suffit d'écrire « hier 8 bûches, 62 kWh » pour la comparer à ce qui a été utilisé.</p>")
+                 "il suffit d'envoyer l'export CSV horaire d'Hydro-Québec (et les bûches des jours de feu) pour la comparer à ce qui a été utilisé.</p>")
     m = e["manquants"]
     if m:
         corps += f"<p class='alerte'>Jours à saisir ({len(m)}) : " + ", ".join(dfr(d) for d in m[-10:]) + (" …" if len(m) > 10 else "") + "</p>"

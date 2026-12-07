@@ -2,6 +2,8 @@
 Archives : index des saisons passées."""
 import html
 from rendu.gabarit import page, ARCH23, DEPOT
+from rendu import horaire as rh
+from calculs.protocole import H
 
 E = html.escape
 MARQUE_A_FAIRE = "<h2>À décider ou à faire</h2>"
@@ -17,7 +19,7 @@ def separer_decisions(corps):
     return hist.replace("<h2", "<h3").replace("</h2>", "</h3>"), encadre
 
 
-def rendre(sortie, quand):
+def rendre(sortie, quand, e=None):
     hist, _ = separer_decisions(sortie.get("decisions.html", ""))
     site = ("<h2 id='site'>Comment le site est construit</h2><ul>"
             "<li><b>Données</b> : <code>data/</code> (saisie, inventaire, <code>saisons.json</code>, CSV et JSON dérivés) et <code>sources/</code> (copies en lecture seule : chiffrier, météo, événements Hydro-Québec).</li>"
@@ -37,12 +39,15 @@ def rendre(sortie, quand):
             "L'heure du min vient de la prévision horaire d'EC (24 h), sinon d'Open-Meteo (« modèle ») ; pour les jours passés, des relevés horaires d'EC.</li>"
             "<li><b>Plan et projection</b> : le plan applique la règle de budget à la météo réelle depuis l'inventaire ; la projection part du dernier stock connu, "
             "suit la règle sur la prévision, puis la dépense moyenne des trois derniers hivers simulés sous la règle.</li>"
-            "<li><b>Limite</b> : la prime d'événement réelle n'est pas mesurée (il faudrait les kWh horaires des jours d'événement) ; seule la valeur hors événement est suivie.</li>"
+            "<li><b>kWh horaires</b> : l'export CSV horaire d'Hydro-Québec est la source normale des kWh. <code>outils/importer_horaire.py</code> l'agrège en 5 blocs par jour "
+            "(0–6, 6–10, 10–16, 16–20, 20–24 h) dans <code>data/kwh_blocs_AAAA-AAAA.csv</code> ; le fichier horaire brut (numéro de contrat, horaires du ménage) n'est jamais publié.</li>"
+            "<li><b>Limite</b> : la prime d'événement réelle n'est pas encore comptée dans les $ ; la couverture de la fenêtre par le feu se mesure avec les jours d'événement (voir Calibration).</li>"
             "<li><b>Changement de saison</b> : une entrée dans <code>data/saisons.json</code> ; la saison précédente passe dans Archives.</li>"
             f"<li>Code et historique : <a href='{DEPOT}'>{DEPOT.replace('https://', '')}</a>.</li></ul>")
     boussole = (f"<p>Intention, principes de travail et décisions détaillées (contexte, options, pour et contre) : "
                 f"<a href='{DEPOT}/tree/main/docs/boussole'>la boussole du projet</a>.</p>")
-    corps = (sortie.get("methode.html", "") + "<h2 id='decisions'>Historique des décisions</h2>" + boussole + hist + site)
+    cal = rh.section_calibration(e["horaire"], H) if e else ""
+    corps = (sortie.get("methode.html", "") + cal + "<h2 id='decisions'>Historique des décisions</h2>" + boussole + hist + site)
     page("methode.html", "Méthode, modèle et décisions", corps, quand,
          sous=f"<p class='sous'>Comment les chiffres sont calculés, avec leurs incertitudes. Généré le {E(quand)}.</p>", contexte="Méthode")
 

@@ -32,6 +32,7 @@ explicite), **Proposée** (en attente de Marc), **Remplacée par …** (on garde
 | 2026-11-23 | [Restructurer le site en mode saison](2026-11-23-restructuration-mode-saison.md) | Acceptée |
 | 2026-11-23 | [Un commit par saisie, sans pull request](2026-11-23-un-commit-par-saisie.md) | Acceptée |
 | 2026-11-26 | [Jour d'événement = journée complète, réserve de 9 bûches, un seul feu continu](2026-11-26-journee-complete-feu-continu.md) | Acceptée |
+| 2026-12-06 | [kWh horaires par l'export CSV d'Hydro-Québec, agrégés en 5 blocs](2026-12-06-kwh-horaires-export-csv.md) | Acceptée ; choix techniques par défaut en hypothèse |
 
 ## Modèle
 

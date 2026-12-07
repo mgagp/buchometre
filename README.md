@@ -13,6 +13,11 @@ plan simulé, étude météo, inventaire), les archives (hiver 2023-2024) et la 
 
 ## Fonctionnement
 - La saisie quotidienne se fait dans `data/saisie_2026-2027.csv` ; les saisons sont déclarées dans `data/saisons.json`.
+- Les kWh viennent de l'export CSV horaire de l'Espace client Hydro-Québec. Le fichier horaire brut reste hors du dépôt ;
+  seul l'agrégat en 5 blocs par jour (0–6, 6–10, 10–16, 16–20, 20–24 h) est publié dans `data/kwh_blocs_2026-2027.csv`.
+  Un export fourni seul compte pour 0 bûche ces jours-là ; les jours déjà saisis sont comparés, jamais écrasés :
+
+      python3 outils/importer_horaire.py export.csv   # --essai : rapport sans écrire
 - Trois couches : `outils/calculs/` (chiffres), `outils/rendu/` (HTML), `theme/` (apparence).
 - GitHub Actions reconstruit et publie `rapports/` sur GitHub Pages à chaque push sur `main` et chaque matin
   (10 h 45 UTC, soit 5 h 45 à Toronto en hiver) avec la prévision d'Environnement Canada (Open-Meteo en secours)
