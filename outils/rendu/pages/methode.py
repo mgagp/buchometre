@@ -4,6 +4,7 @@ import html
 from rendu.gabarit import page, ARCH23, DEPOT
 from rendu import horaire as rh
 from calculs.protocole import H
+from calculs.recommandation import PLAN
 
 E = html.escape
 MARQUE_A_FAIRE = "<h2>À décider ou à faire</h2>"
@@ -17,6 +18,32 @@ def separer_decisions(corps):
     hist = avant + (("<h3>Propositions de la première itération (pour mémoire)</h3>" + iter_) if iter_ else "")
     encadre = ("<h2 id='a-faire'>À faire ou à décider</h2><div class='info'>" + a_faire + "</div>") if a_faire else ""
     return hist.replace("<h2", "<h3").replace("</h2>", "</h3>"), encadre
+
+
+def chauffe_reference():
+    """Méthode de chauffe appliquée pendant l'hiver de référence (2023-24, bûches notées), comparée au plan de feu actuel."""
+    P = PLAN
+    lignes = [
+        ("Allumage", "vers 6 h", f"{int(P['allumage_tot'][:2])} h (au plus tôt)", "identique"),
+        ("Montée en température", "45 à 60 min", f"{P['chauffe_min']} min supposées", "le plan est plus prudent de 30 à 45 min"),
+        ("Première charge", "3 à 5 bûches selon la grosseur", "bûches réparties également (≈ 2 par charge au début)", "le plan sous-estime la première charge"),
+        ("Recharges", "laisser descendre aux braises ardentes, en garder assez pour relancer, puis recharger",
+         f"≈ toutes les {P['recharge_min'] // 60} h", "compatible ; l'intervalle réel dépend du bois"),
+        ("Fin de la chauffe", "vers 18 h–19 h (on dort mieux au frais)", f"dernière charge vers {P['reduire'].replace(':00', ' h')}", "le plan chauffe environ 1 h de plus"),
+        ("Chauffe tardive", "jusque vers 21 h si la journée est à −15 °C ou plus froid",
+         f"dernière charge vers {P['charge_nuit'].replace(':', ' h ')} si la nuit prévue est ≤ {P['nuit_froide']:.0f} °C".replace("-", "−"),
+         "seuil différent : nuit ≤ −10 °C (plus fréquent) contre journée ≤ −15 °C"),
+    ]
+    return ("<h2 id='chauffe-reference'>Méthode de chauffe de l'hiver de référence</h2>"
+            "<p>Pendant l'hiver 2023-24, celui des bûches notées (102 jours mesurés), le feu a été conduit ainsi, le plus rigoureusement possible : "
+            "allumage vers 6 h ; 45 à 60 min pour atteindre la température optimale ; une première charge de 3 à 5 bûches selon leur grosseur ; "
+            "on laisse ensuite le bois se consumer jusqu'aux braises ardentes, en quantité suffisante pour relancer facilement, puis on recharge pour garder "
+            "la température optimale ; chauffe toute la journée, arrêt vers 18 h–19 h ; jusque vers 21 h si la journée est à −15 °C ou plus froid.</p>"
+            "<p>Le coefficient du modèle (≈ 4,9 kWh évités par bûche) a été mesuré avec cette méthode : il en inclut le démarrage et l'arrêt en soirée.</p>"
+            "<table><tr><th>Étape</th><th>Hiver de référence</th><th>Plan de feu actuel (<code>plan_feu</code>)</th><th>Écart</th></tr>" +
+            "".join(f"<tr><td>{E(a)}</td><td>{E(b)}</td><td>{E(c)}</td><td>{E(d)}</td></tr>" for a, b, c, d in lignes) + "</table>"
+            "<p class='petit'>Le plan de feu ne change ni la décision ni le nombre de bûches. Un ajustement de la dernière charge (seuil de −15 °C sur la "
+            "journée plutôt que −10 °C sur la nuit) est à l'étude ; tant qu'il n'est pas décidé, le plan reste celui du 2026-11-26.</p>")
 
 
 def rendre(sortie, quand, e=None):
@@ -46,7 +73,7 @@ def rendre(sortie, quand, e=None):
             f"<li>Code et historique : <a href='{DEPOT}'>{DEPOT.replace('https://', '')}</a>.</li></ul>")
     boussole = (f"<p>Intention, principes de travail et décisions détaillées (contexte, options, pour et contre) : "
                 f"<a href='{DEPOT}/tree/main/docs/boussole'>la boussole du projet</a>.</p>")
-    cal = rh.section_calibration(e["horaire"], H) if e else ""
+    cal = chauffe_reference() + (rh.section_calibration(e["horaire"], H) if e else "")
     corps = (sortie.get("methode.html", "") + cal + "<h2 id='decisions'>Historique des décisions</h2>" + boussole + hist + site)
     page("methode.html", "Méthode, modèle et décisions", corps, quand,
          sous=f"<p class='sous'>Comment les chiffres sont calculés, avec leurs incertitudes. Généré le {E(quand)}.</p>", contexte="Méthode")
