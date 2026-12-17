@@ -10,6 +10,12 @@ Avant toute modification autre qu'une saisie, lire [docs/boussole/](docs/boussol
 
 Pour une simple saisie, la section « Ajouter une saisie » ci-dessous suffit.
 
+**Le dépôt est la mémoire** (« the repository is the memory »). Un agent, un collaborateur ou un outil qui arrive
+à froid (Claude Code lit `CLAUDE.md`, qui renvoie ici) doit trouver dans le dépôt tout ce qu'il faut pour travailler :
+règles dans ce fichier, raisons dans la boussole, questions ouvertes dans les [issues](https://github.com/mgagp/buchometre/issues).
+Une méthode ou une décision restée dans une conversation ou hors du dépôt n'est pas enregistrée : l'écrire ici
+(règle pratique) ou dans `docs/boussole/decisions/` (choix et raison).
+
 **Ajouter une décision** quand un choix change une règle de chauffe, un comportement du site, une contrainte
 ou une façon de travailler : copier le modèle de `docs/boussole/decisions/README.md` dans
 `docs/boussole/decisions/AAAA-MM-JJ-sujet.md`, ajouter une ligne à l'index, puis faire un commit dédié
@@ -89,6 +95,14 @@ normale des kWh. Format d'origine : ISO-8859-1, séparateur `;`, décimales avec
   Seul un kWh vide est complété. Deux exports qui se recouvrent et diffèrent : le jour est écarté et signalé.
 - **Jours incomplets** (moins d'heures que prévu : 24, ou 23 / 25 aux changements d'heure ; valeurs manquantes) et
   jour en cours : écartés et signalés. Données aux 15 min : regroupées par heure.
+- **Codes de relève** (colonnes « Code de consommation » et « Code de température »). Selon la
+  [FAQ d'Hydro-Québec](https://www.hydroquebec.com/residentiel/faq.html) : R réelle, M moyenne, E estimée,
+  ND non disponible, P partiel, « Non CNG » compteur non communicant ou moyenne. Si le compteur n'a pas pu être relevé
+  pendant un ou plusieurs jours, HQ répartit également la consommation sur les jours manquants (données quotidiennes) ;
+  l'effet sur les heures de l'export n'est pas documenté. État actuel : l'import écrit les codes de consommation du jour
+  dans `qualite`, mais importe quand même un jour non R, ne lit pas le code de température, et aucune analyse ne filtre
+  `qualite`. Suivi : [issue #14](https://github.com/mgagp/buchometre/issues/14). À chaque import, vérifier que `qualite`
+  vaut R pour tous les jours ; sinon, le signaler à Marc avant d'utiliser ces jours dans une comparaison ou une calibration.
 - Jours hors de la saison courante (saisons passées) : blocs seulement, dans `data/kwh_blocs_AAAA-AAAA.csv` de leur hiver.
 - `--essai` imprime le rapport sans rien écrire. Le rapport liste : jours ajoutés, jours concordants, écarts à valider, jours écartés.
 - Ensuite : régénérer, vérifier, un commit (« Import horaire du … au … »), push. Les bûches d'un jour de feu suivent par message
@@ -124,12 +138,14 @@ Archives avec son tableau de bord figé. À revoir à ce moment : inventaire de 
 
 ## Règles
 1. **Un commit par saisie**, même si elle couvre plusieurs jours. Pas de pull request, push direct sur `main`.
-   Issues seulement pour les jalons ou une vraie question.
+   Issues seulement pour les jalons ou une vraie question. Avant de pousser, `git pull --ff-only` (ou `--rebase`)
+   pour récupérer le commit automatique du matin.
 2. Ne jamais modifier les chiffriers Google de Marc : ils sont en lecture seule.
 3. Aucun chiffre saisi à la main dans une page : tout vient de `data/`.
 4. Les lignes « E » (extrapolées) du chiffrier 2023-24 sont signalées et exclues des calculs.
 5. Les écarts sont signalés (page Qualité), jamais corrigés en silence. Toujours distinguer mesuré / calculé / hypothèse.
-6. Dépôt public : aucune adresse, numéro de client ou de compteur, courriel, lien privé ou chemin local.
+6. Dépôt public : aucune adresse, numéro de client, de contrat ou de compteur, courriel, lien privé ou chemin local
+   (ni dans les fichiers, ni dans les commits, ni dans les issues). Les exports horaires bruts restent hors du dépôt.
 7. Le style (identité visuelle) reste dans `theme/` : aucune couleur dans le Python, aucune donnée dans le thème.
 8. Avant de pousser : `outils/verifier_site.py` doit passer (il tourne aussi en CI).
 
