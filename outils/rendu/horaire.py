@@ -44,6 +44,16 @@ def tableau_couverture(hz):
             "Les jours sans feu des tranches froides viennent des jours témoins.</p>")
 
 
+def note_qualite(hz):
+    """Phrase sur les jours écartés des analyses horaires parce que leur relève n'est pas « R » (vide si aucun)."""
+    n = hz.get("n_ecartes_qualite", 0)
+    if not n:
+        return ""
+    ds = ", ".join(dfr(d) for d in hz.get("ecartes_qualite", []))
+    return (f"<p class='petit'>{n} jour{'s' if n > 1 else ''} écarté{'s' if n > 1 else ''} des analyses horaires : relève Hydro-Québec "
+            f"moyenne, estimée ou partielle (code autre que « R ») ({E(ds)}). Ces jours restent dans les données publiées.</p>")
+
+
 def section_journal(hz, ancre="horaire"):
     if not hz["n"]:
         return ""
@@ -54,6 +64,7 @@ def section_journal(hz, ancre="horaire"):
         t += g + ("<p class='petit'>Consommation moyenne par heure dans chaque bloc (médiane des jours de la tranche). Zones : fenêtres Flex D "
                   "(6–10 h, 16–20 h). Une courbe de couleur vive s'ajoute pour le dernier jour de feu ou d'événement, à comparer aux jours sans feu de la même tranche.</p>")
     t += "<h3>Couverture par tranche de température</h3>" + tableau_couverture(hz)
+    t += note_qualite(hz)
     t += (f"<p class='petit'>Source : export CSV horaire de l'Espace client Hydro-Québec, agrégé en 5 blocs (0–6, 6–10, 10–16, 16–20, 20–24 h) dans "
           f"<a href='data/{E(hz['fichier'])}'>data/{E(hz['fichier'])}</a>. Le fichier horaire brut n'est pas publié.</p>")
     return t
@@ -109,4 +120,4 @@ def section_calibration(hz, H):
             "".join(f"<tr><td>{E(a)}</td><td>{E(b)}</td><td>{E(c)}</td><td>{E(d)}</td></tr>" for a, b, c, d in rows) + "</table>"
             "<p class='petit'>Couverture = (attendu sans feu − réel) / (attendu sans feu − charge de base × 4 h), dans la fenêtre. "
             "Les décisions (nombre de bûches, réserve) restent calculées par le modèle journalier ; ces mesures servent à vérifier la valeur de pointe "
-            "et, le moment venu, les hypothèses. Source : export CSV horaire d'Hydro-Québec, 5 blocs par jour.</p>")
+            "et, le moment venu, les hypothèses. Source : export CSV horaire d'Hydro-Québec, 5 blocs par jour.</p>") + note_qualite(hz)

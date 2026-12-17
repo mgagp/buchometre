@@ -71,7 +71,8 @@ def rendre(sortie, quand, e=None):
             "<li><b>Plan et projection</b> : le plan applique la règle de budget à la météo réelle depuis l'inventaire ; la projection part du dernier stock connu, "
             "suit la règle sur la prévision, puis la dépense moyenne des trois derniers hivers simulés sous la règle.</li>"
             "<li><b>kWh horaires</b> : l'export CSV horaire d'Hydro-Québec est la source normale des kWh. <code>outils/importer_horaire.py</code> l'agrège en 5 blocs par jour "
-            "(0–6, 6–10, 10–16, 16–20, 20–24 h) dans <code>data/kwh_blocs_AAAA-AAAA.csv</code> ; le fichier horaire brut (numéro de contrat, horaires du ménage) n'est jamais publié.</li>"
+            "(0–6, 6–10, 10–16, 16–20, 20–24 h) dans <code>data/kwh_blocs_AAAA-AAAA.csv</code> ; le fichier horaire brut (numéro de contrat, horaires du ménage) n'est jamais publié. "
+            "Un jour dont la relève Hydro-Québec n'est pas « R » (réelle) est conservé avec son code, mais écarté des analyses horaires.</li>"
             "<li><b>Limite</b> : la prime d'événement réelle n'est pas encore comptée dans les $ ; la couverture de la fenêtre par le feu se mesure avec les jours d'événement (voir Calibration).</li>"
             "<li><b>Changement de saison</b> : une entrée dans <code>data/saisons.json</code> ; la saison précédente passe dans Archives.</li>"
             f"<li>Code et historique : <a href='{DEPOT}'>{DEPOT.replace('https://', '')}</a>.</li></ul>")

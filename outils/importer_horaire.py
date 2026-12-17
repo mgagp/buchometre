@@ -138,6 +138,15 @@ def main(args):
         print(f"Hors saison courante ({s['debut']} → {s['fin']}), blocs seulement : {dfr(min(R['hors_saison']))} → {dfr(max(R['hors_saison']))} ({len(R['hors_saison'])} j)")
     for d in sorted(ecartes):
         print(f"  Écarté {dfr(d)} : {ecartes[d]}")
+    # garde-fou (issue #14) : jours conservés mais dont la relève n'est pas « R » (réelle)
+    non_r = sorted(d for d, b in jours.items() if b.get("qualite", "R") != "R")
+    if non_r:
+        print(f"Qualité : {len(non_r)} jour(s) dont la relève n'est pas « R » (réelle), conservé(s) avec leur code dans qualite, "
+              "mais écarté(s) des analyses horaires (profils, couverture, fenêtres d'événement, calibration) :")
+        for d in non_r:
+            print(f"  ? {dfr(d)} : qualite {jours[d].get('qualite', '')}")
+    else:
+        print("Qualité : tous les jours lus ont une relève « R » (réelle).")
     return 0
 
 

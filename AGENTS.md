@@ -99,10 +99,13 @@ normale des kWh. Format d'origine : ISO-8859-1, séparateur `;`, décimales avec
   [FAQ d'Hydro-Québec](https://www.hydroquebec.com/residentiel/faq.html) : R réelle, M moyenne, E estimée,
   ND non disponible, P partiel, « Non CNG » compteur non communicant ou moyenne. Si le compteur n'a pas pu être relevé
   pendant un ou plusieurs jours, HQ répartit également la consommation sur les jours manquants (données quotidiennes) ;
-  l'effet sur les heures de l'export n'est pas documenté. État actuel : l'import écrit les codes de consommation du jour
-  dans `qualite`, mais importe quand même un jour non R, ne lit pas le code de température, et aucune analyse ne filtre
-  `qualite`. Suivi : [issue #14](https://github.com/mgagp/buchometre/issues/14). À chaque import, vérifier que `qualite`
-  vaut R pour tous les jours ; sinon, le signaler à Marc avant d'utiliser ces jours dans une comparaison ou une calibration.
+  l'effet sur les heures de l'export n'est pas documenté. **Garde-fou** ([issue #14](https://github.com/mgagp/buchometre/issues/14),
+  approuvé par Marc le 2026-12-17) : l'import écrit les codes de consommation du jour dans `qualite` et **conserve** un jour
+  non R dans la saisie et dans les blocs, avec son code ; le rapport d'import (aussi en `--essai`) liste ces jours sous
+  « Qualité ». Les analyses horaires (profils en 5 blocs, couverture par tranche, fenêtres d'événement, calibration de la
+  page Méthode) **écartent** tout jour dont `qualite` ≠ R ; le Journal (`#horaire`) et la Méthode (`#calibration`) indiquent
+  le nombre et les dates de ces jours s'il y en a. « Code de température » n'est pas lu. Si le rapport signale un jour non R,
+  le mentionner à Marc.
 - Jours hors de la saison courante (saisons passées) : blocs seulement, dans `data/kwh_blocs_AAAA-AAAA.csv` de leur hiver.
 - `--essai` imprime le rapport sans rien écrire. Le rapport liste : jours ajoutés, jours concordants, écarts à valider, jours écartés.
 - Ensuite : régénérer, vérifier, un commit (« Import horaire du … au … »), push. Les bûches d'un jour de feu suivent par message

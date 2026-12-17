@@ -213,7 +213,8 @@ def etat(saison, evenements=None):
     """Indicateurs horaires d'une saison. evenements : {date: [plages « HH:MM-HH:MM »]} (données ouvertes HQ)."""
     B = lire_blocs_fichier(fichier_blocs(saison["id"], saison))
     vide = {"n": 0, "jours": [], "tranches": [], "profils": [], "fenetres": {}, "base": None, "evenements": [],
-            "couverture_feu": [], "fichier": fichier_blocs(saison["id"], saison), "cible": CIBLE_TRANCHE, "min_evt": MIN_EVT_MESURE}
+            "couverture_feu": [], "fichier": fichier_blocs(saison["id"], saison), "cible": CIBLE_TRANCHE, "min_evt": MIN_EVT_MESURE,
+            "n_ecartes_qualite": 0, "ecartes_qualite": []}
     if not B:
         return vide
     E = {}
@@ -234,11 +235,15 @@ def etat(saison, evenements=None):
         jours.append({"date": d, "t": float(e["t_moy"]), "dj": _f(e.get("dj18")) or 0, "buches": buches, "evt": evt, "plages": plages,
                       "kwh": float(b["kwh"]), "blocs": {k: float(b[f"kwh_{k}"]) for k, _, _ in BLOCS},
                       "haut": _f(b.get("kwh_haut")) or 0, "min_h": _f(b.get("kwh_min_h")), "qualite": b.get("qualite", "")})
-    sans = [j for j in jours if j["buches"] == 0 and not j["evt"]]
+    # garde-fou (issue #14) : un jour dont la relève n'est pas « R » (réelle) reste dans les blocs et la saisie,
+    # mais sort des analyses horaires (profils, couverture, fenêtres d'événement, calibration)
+    ecartes_qualite = [j["date"] for j in jours if j["qualite"] != "R"]
+    jours_analyse = [j for j in jours if j["qualite"] == "R"]
+    sans = [j for j in jours_analyse if j["buches"] == 0 and not j["evt"]]
     # couverture par tranche de température
     tr = []
     for lib, _, _ in TRANCHES:
-        dans = [j for j in jours if _tranche(j["t"]) == lib]
+        dans = [j for j in jours_analyse if _tranche(j["t"]) == lib]
         tr.append({"tranche": lib, "sans_feu": sum(1 for j in dans if j["buches"] == 0),
                    "feu": sum(1 for j in dans if j["buches"] > 0 and not j["evt"]),
                    "evenement": sum(1 for j in dans if j["evt"])})
@@ -250,7 +255,7 @@ def etat(saison, evenements=None):
         js = [j for j in sans if _tranche(j["t"]) == lib]
         if len(js) >= 2:
             profils.append({"nom": f"Sans feu, {lib} (médiane de {len(js)} j)", "valeurs": prof(js), "type": "sans_feu"})
-    for j in [x for x in jours if x["buches"] > 0][-1:]:
+    for j in [x for x in jours_analyse if x["buches"] > 0][-1:]:
         profils.append({"nom": f"{'Événement' if j['evt'] else 'Feu'} du {j['date'].day} ({int(j['buches'])} bûches)", "valeurs": prof([j]),
                         "type": "evenement" if j["evt"] else "feu"})
     # fenêtres : rapport à la moyenne du jour, modèle kWh = a + b × DJ sur les jours sans feu
@@ -272,11 +277,12 @@ def etat(saison, evenements=None):
         cov = (att - reel) / chauff if chauff > 1 else None
         return {"bloc": k, "reel": reel, "attendu": att, "couverture": cov}
     evts = []
-    for j in jours:
+    for j in jours_analyse:
         if not j["evt"]:
             continue
         ks = sorted({_plage_bloc(p) for p in j["plages"]}) or (["16_20"] if j["haut"] > 0 else [])
         evts.append({"date": j["date"], "buches": j["buches"], "haut": j["haut"], "fenetres": [mesure(j, k) for k in ks]})
-    cov_feu = [dict(mesure(j, k), date=j["date"]) for j in jours if j["buches"] > 0 for k in FENETRES]
+    cov_feu = [dict(mesure(j, k), date=j["date"]) for j in jours_analyse if j["buches"] > 0 for k in FENETRES]
     return dict(vide, n=len(B), premier=min(B), dernier=max(B), jours=jours, tranches=tr, profils=profils, fenetres=fen,
-                base=base, evenements=evts, couverture_feu=cov_feu, n_sans_feu=len(sans))
+                base=base, evenements=evts, couverture_feu=cov_feu, n_sans_feu=len(sans),
+                n_ecartes_qualite=len(ecartes_qualite), ecartes_qualite=ecartes_qualite)
