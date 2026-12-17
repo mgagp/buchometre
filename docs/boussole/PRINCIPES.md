@@ -28,7 +28,7 @@ saisie, commandes) sont dans `AGENTS.md`. Ce fichier ne les répète pas.
    n'est publié.
 
 ## Garder la mémoire dans le dépôt
-7. **Le dépôt est la mémoire.** Une décision qui change un comportement, une règle ou une façon de travailler est
+7. **Le dépôt est la mémoire** (« the repository is the memory »). Une décision qui change un comportement, une règle ou une façon de travailler est
    écrite dans `docs/boussole/decisions/`, avec sa raison. Une décision restée dans une conversation n'est pas
    enregistrée. *Exemple :* l'assouplissement des règles de chauffe du 22 novembre 2026 a son propre fichier.
 8. **Un démarrage à froid court.** `AGENTS.md` est lu à chaque session et sert de table de pointeurs ; on ne lit
