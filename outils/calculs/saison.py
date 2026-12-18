@@ -90,6 +90,7 @@ def etat(saison, aujourd_hui=None):
         sai[d] = {"date": r["date"], "buches": _f(r["buches"]) or 0, "kwh": _f(r["kwh"]), "stock": _f(r["stock_restant"]),
                   "compte": bool(r["stock_compte"]), "evt_saisi": r["evenement_hq_saisi"] == "1", "temoin": r["jour_temoin"] == "1",
                   "remarque": r["remarque"], "t": _f(r["t_moy"]), "attendu": _f(r["kwh_attendu_modele"]), "ecart": _f(r["ecart_kwh"]),
+                  "extrapole": r.get("ref_extrapolee") == "1",
                   "kwh_evites": _f(r["kwh_evites_modele"]) or 0, "valeur": _f(r["valeur_base"]) or 0}
     jours_saisis = sorted(sai)
     reel = {"buches": sum(v["buches"] for v in sai.values()), "kwh": sum(v["kwh_evites"] for v in sai.values()),
@@ -328,6 +329,8 @@ def etat(saison, aujourd_hui=None):
         "meteo_libelle": meteo_obs.LIBELLE,
         "calendrier": cal, "courbe": courbe,
         "regles": {k: H[k] for k in ("regle_seuil_coeur", "regle_max_coeur", "regle_liberation", "regle_buches_evt")},
+        # référence sans feu de la saison (kWh attendus) et kWh évités par bûche mesurés (calculs/efficacite.py, issue #15)
+        "reference": P.get("reference_saison"), "efficacite": P.get("efficacite_saison"),
         "horaire": horaire.etat(saison, plages),  # kWh horaires en 5 blocs (export CSV Hydro-Québec)
     }
 

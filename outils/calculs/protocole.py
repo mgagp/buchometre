@@ -11,6 +11,8 @@ from chemins import RACINE
 from calculs import inventaire
 from calculs.saisons import courante
 from calculs import recommandation as RG
+from calculs import horaire
+from calculs import efficacite as EF
 SAISON = courante()
 INV = inventaire.calculer()
 
@@ -37,6 +39,8 @@ H = {
     "besoin_fenetre_soir": [-0.4, 0.63],   # 16-20 h : bloc mesuré 1,6 + 0,63 × DJ, moins 4 h × 0,49 kWh/h
     "besoin_fenetre_source": "régression du 2026-12-17 sur les 28 jours sans feu de 2026-27 (19 nov. au 16 déc., relève R, "
                              "météo EC, DJ 8,7 à 20,8) ; charge de base = médiane du minimum horaire (0,49 kWh/h)",
+    "ref_min_jours": 10,                # référence sans feu de la saison (issue #15) : au moins 10 jours sans feu ni événement …
+    "ref_min_plage_dj": 8.0,            # … couvrant au moins 8 degrés-jours ; sinon repli sur le modèle 2023-24
     "buches_par_dj": 0.45,              # plafond « raisonnable » de bûches/jour = 0,45 × degrés-jours (≈ 9 à 20 DJ, 13 à 30 DJ)
     "buches_max_jour": 15,              # maximum observé en 2023-24
     "seuil_creux": -2.0,                # anomalie (°C) sous la médiane mobile 31 j pour former un creux
@@ -388,8 +392,10 @@ def analyser(ecrire=True):
         courbes[nom] = pts
 
     # ---------- saisie 2026-2027 ----------
-    saisie = []
+    # kWh attendus d'un jour = référence sans feu de la saison (a + b × DJ, calculs/efficacite.py) − kb × bûches (issue #15)
+    saisie, pts = [], []
     p = D(SAISON["saisie"])
+    BL = horaire.lire_blocs_fichier(horaire.fichier_blocs(SAISON["id"], SAISON))  # relève HQ (qualite) et kWh « haut »
     if os.path.exists(p):
         for r in csv.DictReader(open(p, encoding="utf-8-sig")):
             if not (r.get("date") or "").strip():
@@ -400,19 +406,28 @@ def analyser(ecrire=True):
             kwh = float(r["kwh"]) if (r.get("kwh") or "").strip() else None
             t = m["t"] if m else None
             djv = max(18 - t, 0) if t is not None else None
-            att = (c0 + cdj * djv - kb * b) if djv is not None else None
             evh = (r.get("evenement_hq") or "").strip().lower() in ("oui", "o", "1", "x", "yes")
             evo = len(EV.get(d, []))
+            bl = BL.get(d.isoformat(), {})
             sc = (r.get("stock_compte") or "").strip()
+            pts.append({"date": d.isoformat(), "t": t, "dj": djv, "kwh": kwh, "buches": b, "qualite": bl.get("qualite", ""),
+                        "evt": evh or evo > 0 or float(bl.get("kwh_haut") or 0) > 0})
             saisie.append({"date": d.isoformat(), "buches": b, "stock_compte": sc, "kwh": kwh, "evenement_hq_saisi": int(evh), "evenements_hq_donnees": evo,
                            "jour_temoin": int((r.get("jour_temoin") or "").strip().lower() in ("oui", "o", "1", "x", "yes")),
                            "remarque": r.get("remarque", ""), "t_moy": t, "dj18": round(djv, 1) if djv is not None else "",
-                           "kwh_attendu_modele": round(att, 1) if att is not None else "", "kwh_sans_feu_modele": round(c0 + cdj * djv, 1) if djv is not None else "",
-                           "kwh_evites_modele": round(kb * b, 1), "valeur_base": round(kb * b * F["p2_hiver"] * tx, 2),
-                           "ecart_kwh": round(kwh - att, 1) if (kwh is not None and att is not None) else ""})
+                           "kwh_evites_modele": round(kb * b, 1), "valeur_base": round(kb * b * F["p2_hiver"] * tx, 2)})
     else:
         with open(p, "w", newline="", encoding="utf-8") as fo:
             csv.writer(fo).writerow(["date", "buches", "kwh", "evenement_hq", "jour_temoin", "stock_compte", "remarque"])
+    ref = EF.reference(pts, H, c0, cdj)
+    eff = EF.efficacite(pts, ref, kb)
+    for r, j in zip(saisie, pts):
+        djv, kwh = j["dj"], j["kwh"]
+        sf = EF.sans_feu(ref, djv) if djv is not None else None
+        att = sf - kb * j["buches"] if sf is not None else None
+        r.update({"kwh_attendu_modele": round(att, 1) if att is not None else "", "kwh_sans_feu_modele": round(sf, 1) if sf is not None else "",
+                  "ecart_kwh": round(kwh - att, 1) if (kwh is not None and att is not None) else "",
+                  "ref_extrapolee": int(EF.extrapole(ref, djv)) if djv is not None else ""})
     # stock restant réel : stock initial − bûches cumulées ; « stock_compte » (recomptage) remplace le calcul ce jour-là
     saisie.sort(key=lambda r: r["date"])
     stk = INV["buches"]  # stock de départ = inventaire mesuré (paramètre daté), pas une ligne de saisie
@@ -435,7 +450,7 @@ def analyser(ecrire=True):
            "courbes": courbes, "stock": stock, "meteo_derniere_date": max(M).isoformat(),
            "evts_par_hiver": {h: {"jours": sum(1 for j in jours if j["hiver"] == h and j["evt"]), "evenements": sum(j["evt"] for j in jours if j["hiver"] == h),
                                   "heures": sum(j["evt_h"] for j in jours if j["hiver"] == h)} for h in ("2024-2025", "2025-2026", "2026-2027")},
-           "n_saisie": len(saisie)}
+           "reference_saison": ref, "efficacite_saison": eff, "n_saisie": len(saisie)}
     if ecrire:
         json.dump(out, open(D("protocole.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1, default=str)
         with open(D("protocole_meteo_jours.csv"), "w", newline="", encoding="utf-8") as fo:
@@ -450,7 +465,7 @@ def analyser(ecrire=True):
         with open(D("protocole_simulation.csv"), "w", newline="", encoding="utf-8") as fo:
             w = csv.DictWriter(fo, list(sims[0].keys())); w.writeheader(); w.writerows(sims)
         cols = ["date", "buches", "stock_compte", "stock_restant", "kwh", "evenement_hq_saisi", "evenements_hq_donnees", "jour_temoin", "remarque", "t_moy", "dj18",
-                "kwh_attendu_modele", "kwh_sans_feu_modele", "kwh_evites_modele", "valeur_base", "ecart_kwh"]
+                "kwh_attendu_modele", "kwh_sans_feu_modele", "kwh_evites_modele", "valeur_base", "ecart_kwh", "ref_extrapolee"]
         with open(D(SAISON["saisie_enrichie"]), "w", newline="", encoding="utf-8") as fo:
             w = csv.DictWriter(fo, cols); w.writeheader(); w.writerows(saisie)
     return out

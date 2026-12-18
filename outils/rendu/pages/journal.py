@@ -7,6 +7,7 @@ from rendu.pages.saison import graphe_stock, tableau_historique
 from calculs.saison import fichier_reco
 from calculs import valider_saisie
 from rendu import horaire as rh
+from rendu import efficacite as ref_ef
 
 E = html.escape
 
@@ -50,8 +51,10 @@ def rendre(e, quand):
         h.append("<table><tr><th>Date</th><th>Bûches</th><th>Stock restant</th><th>kWh</th><th>Événement</th><th>Témoin</th><th>T moy.</th><th>kWh attendus</th><th>Écart</th><th>Valeur</th><th>Fenêtres 6–10 / 16–20 h (kWh)</th><th>Remarque</th></tr>" +
                  "".join(f"<tr><td>{dfr(s['date'], jour=True)}</td><td class=n>{nb(s['buches'])}</td><td class=n>{nb(s['stock'])}{' (compté)' if s['compte'] else ''}</td>"
                          f"<td class=n>{nb(s['kwh']) if s['kwh'] is not None else 'en attente'}</td><td>{'oui' if s['evt_saisi'] else ''}</td><td>{'témoin' if s['temoin'] else ''}</td>"
-                         f"<td class=n>{nb(s['t'], 1)}</td><td class=n>{nb(s['attendu'])}</td><td class=n>{nb(s['ecart'])}</td><td class=n>{argent(s['valeur'])}</td><td class=n>{fen.get(s['date'], '')}</td><td>{E(s['remarque'])}</td></tr>"
-                         for s in reversed(S)) + "</table>")
+                         f"<td class=n>{nb(s['t'], 1)}</td><td class=n>{nb(s['attendu'])}{' *' if s['extrapole'] else ''}</td><td class=n>{nb(s['ecart'])}</td><td class=n>{argent(s['valeur'])}</td><td class=n>{fen.get(s['date'], '')}</td><td>{E(s['remarque'])}</td></tr>"
+                         for s in reversed(S)) + "</table>"
+                 + (f"<p class='petit'>{E(ref_ef.phrase_reference(e['reference'], e['efficacite']['hypothese']))} Écart = kWh réels − kWh attendus.</p>"
+                    if e.get("reference") else ""))
     else:
         h.append("<p class='vide'>Aucune journée saisie pour l'instant : le tableau et les courbes « réel » se rempliront au fil des saisies.</p>")
     # suivi réel contre plan
@@ -70,7 +73,9 @@ def rendre(e, quand):
     if S:
         h.append("<h2 id='kwh'>kWh réels et attendus</h2>" + svg.series([dfr(s["date"]) for s in S], [
             {"nom": "kWh réels", "valeurs": [s["kwh"] for s in S], "couleur": "reel"},
-            {"nom": "kWh attendus (modèle, météo du jour et bûches)", "valeurs": [s["attendu"] for s in S], "couleur": "sansfeu", "pointille": True}], titre_g="kWh", h=260, w=640))
+            {"nom": "kWh attendus (référence sans feu de la saison, moins les bûches)", "valeurs": [s["attendu"] for s in S], "couleur": "sansfeu", "pointille": True}],
+            titre_g="kWh", h=260, w=640))
+    h.append(ref_ef.section(e))
     h.append(rh.section_journal(hz))
     h.append("<h2 id='saisir'>Comment saisir</h2><ol>"
              "<li><b>Source normale des kWh</b> : l'export CSV horaire de l'Espace client Hydro-Québec (bouton Télécharger, affichage par heure). "

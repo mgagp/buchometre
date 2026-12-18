@@ -3,6 +3,7 @@ Archives : index des saisons passées."""
 import html
 from rendu.gabarit import page, ARCH23, DEPOT
 from rendu import horaire as rh
+from rendu import efficacite as ref_ef
 from calculs.protocole import H
 from calculs.recommandation import PLAN
 
@@ -69,7 +70,11 @@ def rendre(sortie, quand, e=None):
             "<li><b>Moment du feu</b> : <code>plan_feu()</code> (même module) donne l'heure d'allumage d'un seul feu continu, ses recharges et sa dernière charge ; il ne change ni la décision ni le nombre de bûches. "
             "L'heure du min vient de la prévision horaire d'EC (24 h), sinon d'Open-Meteo (« modèle ») ; pour les jours passés, des relevés horaires d'EC.</li>"
             "<li><b>Plan et projection</b> : le plan applique la règle de budget à la météo réelle depuis l'inventaire ; la projection part du dernier stock connu, "
-            "suit la règle sur la prévision, puis la dépense moyenne des trois derniers hivers simulés sous la règle.</li>"
+            "suit la règle sur la prévision, puis applique la même règle au stock projeté sur la météo et les événements de chacun des trois derniers hivers ; "
+            "la projection est la moyenne des trois trajectoires, avec leur fourchette.</li>"
+            "<li><b>kWh attendus et efficacité mesurée</b> : <code>outils/calculs/efficacite.py</code> ajuste une référence sans feu de la saison "
+            "(kWh = a + b × degrés-jours, jours sans feu ni événement, relève « R » ; repli sur le modèle 2023-24 tant qu'il y a trop peu de jours) ; "
+            "les kWh attendus d'un jour en découlent, et les jours de feu donnent une mesure des kWh évités par bûche, à côté de l'hypothèse du modèle.</li>"
             "<li><b>kWh horaires</b> : l'export CSV horaire d'Hydro-Québec est la source normale des kWh. <code>outils/importer_horaire.py</code> l'agrège en 5 blocs par jour "
             "(0–6, 6–10, 10–16, 16–20, 20–24 h) dans <code>data/kwh_blocs_AAAA-AAAA.csv</code> ; le fichier horaire brut (numéro de contrat, horaires du ménage) n'est jamais publié. "
             "Un jour dont la relève Hydro-Québec n'est pas « R » (réelle) est conservé avec son code, mais écarté des analyses horaires.</li>"
@@ -78,7 +83,7 @@ def rendre(sortie, quand, e=None):
             f"<li>Code et historique : <a href='{DEPOT}'>{DEPOT.replace('https://', '')}</a>.</li></ul>")
     boussole = (f"<p>Intention, principes de travail et décisions détaillées (contexte, options, pour et contre) : "
                 f"<a href='{DEPOT}/tree/main/docs/boussole'>la boussole du projet</a>.</p>")
-    cal = chauffe_reference() + (rh.section_calibration(e["horaire"], H) if e else "")
+    cal = chauffe_reference() + (ref_ef.section(e) + rh.section_calibration(e["horaire"], H) if e else "")
     corps = (sortie.get("methode.html", "") + cal + "<h2 id='decisions'>Historique des décisions</h2>" + boussole + hist + site)
     page("methode.html", "Méthode, modèle et décisions", corps, quand,
          sous=f"<p class='sous'>Comment les chiffres sont calculés, avec leurs incertitudes. Généré le {E(quand)}.</p>", contexte="Méthode")
