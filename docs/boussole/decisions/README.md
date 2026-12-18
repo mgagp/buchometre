@@ -31,9 +31,10 @@ explicite), **Proposée** (en attente de Marc), **Remplacée par …** (on garde
 | 2026-11-23 | [Recommandation canonique dans le dépôt](2026-11-23-recommandation-canonique.md) | Acceptée |
 | 2026-11-23 | [Restructurer le site en mode saison](2026-11-23-restructuration-mode-saison.md) | Acceptée |
 | 2026-11-23 | [Un commit par saisie, sans pull request](2026-11-23-un-commit-par-saisie.md) | Acceptée |
-| 2026-11-26 | [Jour d'événement = journée complète, réserve de 9 bûches, un seul feu continu](2026-11-26-journee-complete-feu-continu.md) | Acceptée; heures du plan de feu remplacées par `2026-12-06-plan-de-feu-hiver-reference` |
-| 2026-12-06 | [kWh horaires par l'export CSV d'Hydro-Québec, agrégés en 5 blocs](2026-12-06-kwh-horaires-export-csv.md) | Acceptée ; choix techniques par défaut en hypothèse |
+| 2026-11-26 | [Jour d'événement = journée complète, réserve de 9 bûches, un seul feu continu](2026-11-26-journee-complete-feu-continu.md) | Acceptée; heures du plan de feu remplacées par `2026-12-06-plan-de-feu-hiver-reference` ; réserve de 9 remplacée par `2026-12-17-reference-saison-besoin-fenetre` |
+| 2026-12-06 | [kWh horaires par l'export CSV d'Hydro-Québec, agrégés en 5 blocs](2026-12-06-kwh-horaires-export-csv.md) | Acceptée ; choix techniques par défaut en hypothèse ; facteur de pointe 1,25 et couverture à 100 % remplacés par `2026-12-17-reference-saison-besoin-fenetre` |
 | 2026-12-06 | [Plan de feu aligné sur la conduite de l'hiver de référence](2026-12-06-plan-de-feu-hiver-reference.md) | Acceptée ; seuil de −15 °C en hypothèse (repère ajustable) |
+| 2026-12-17 | [Référence sans feu de la saison, besoin de fenêtre mesuré, projection par la règle, efficacité mesurée](2026-12-17-reference-saison-besoin-fenetre.md) | Acceptée (principe, issue #15) ; valeurs en hypothèse |
 
 ## Modèle
 

@@ -3,7 +3,7 @@
 - **Date :** 2026-11-26
 - **Statut :** Acceptée (quatre questions tranchées une à une par Marc le 26 nov.) ; le plancher de 11 bûches, le
   rythme des recharges (≈ toutes les 2 h) et la part de 55 % restent des points de départ (« Hypothèse ») ; heures du plan de feu remplacées par
-  `2026-12-06-plan-de-feu-hiver-reference`
+  `2026-12-06-plan-de-feu-hiver-reference` ; réserve de 9 bûches remplacée par `2026-12-17-reference-saison-besoin-fenetre` (11)
 - **Source :** échange avec Marc du 26 nov. 2026, après une vérification de l'alignement du modèle et de la simulation
   sur ses journées de feu de 2023-24 (102 jours mesurés).
 

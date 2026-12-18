@@ -3,7 +3,8 @@
 - **Date :** 2026-12-06
 - **Statut :** Acceptée (Marc : aller de l'avant avec l'issue #13 ; l'export horaire devient la source des kWh ; un export
   seul = 0 bûche ; chevauchements vérifiés et rapportés). Hypothèse, à confirmer : brut hors du dépôt et agrégat en
-  5 blocs publié, cible de 3 jours par tranche, seuil de 6 fenêtres d'événement.
+  5 blocs publié, cible de 3 jours par tranche, seuil de 6 fenêtres d'événement. Le facteur de pointe de 1,25 et
+  l'hypothèse de couverture à 100 % sont remplacés par `2026-12-17-reference-saison-besoin-fenetre`.
 - **Source :** [issue #13](https://github.com/mgagp/buchometre/issues/13) ; échange avec Marc du 6 déc. 2026.
 
 ## Contexte
