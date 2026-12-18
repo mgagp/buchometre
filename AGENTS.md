@@ -59,7 +59,8 @@ puis jours les plus froids), avec un stock de bois limité.
   `PLAN` et `plan_feu()` : allumage, recharges et dernière charge, sans effet sur la décision),
   `prevision.py` (Environnement Canada, Open-Meteo en secours ; heure du min : horaire EC sur 24 h, sinon Open-Meteo « (modèle) »), `meteo.py` (**météo observée canonique** : EC
   Ste-Anne-de-Bellevue 1, repli Montréal-Trudeau, puis Open-Meteo étiqueté « estimation par modèle » ; moyenne = (max + min) / 2),
-  `valider_saisie.py`, `saisons.py`, `horaire.py` (export horaire HQ → 5 blocs ; indicateurs : couverture par tranche, profils, calibration).
+  `valider_saisie.py`, `saisons.py`, `horaire.py` (export horaire HQ → 5 blocs ; indicateurs : couverture par tranche, profils, calibration),
+  `efficacite.py` (référence sans feu de la saison pour les kWh attendus ; kWh évités par bûche mesurés).
 - `outils/rendu/` (chiffres → HTML, **aucune couleur**) : `gabarit.py` (en-tête, menu, liens, redirections),
   `composants.py` (bloc, jauge, barre de temps, calendrier…), `graphes.py` (SVG, couleurs par variables du thème),
   `pages/` (un module par section : `saison`, `journal`, `strategie`, `methode`, `archives_2023`).
@@ -155,16 +156,28 @@ Archives avec son tableau de bord figé. À revoir à ce moment : inventaire de 
 ## Modèle en bref
 - Régression sur 102 jours mesurés (2023-24), météo observée d'EC : kWh ≈ 46 + 2,29 × degrés-jours (base 18 °C)
   − 4,87 × bûches, soit ≈ 4,9 kWh évités par bûche (3,9 à 6,2). Avant/après : `docs/recalibration-meteo-ec-2026-11.md`.
+  En 2023-24 le feu suivait le froid : pente et ordonnée mal identifiées (issue #15). Le 4,87 sert encore aux décisions et
+  aux $ ; recalage à la mi-janvier.
+- Référence sans feu de la saison (issue #15, `calculs/efficacite.py`) : kWh = a + b × DJ sur les jours sans feu, sans
+  événement, kWh connu et relève « R » (au moins `ref_min_jours` jours couvrant `ref_min_plage_dj` DJ, sinon repli sur le
+  modèle 2023-24). « kWh attendus » d'un jour = référence(DJ) − 4,87 × bûches ; un DJ hors de la plage couverte est marqué
+  (extrapolation). Efficacité mesurée = Σ (référence − kWh mesuré) / Σ bûches sur les jours de feu, affichée à côté du 4,87
+  (Journal et Méthode, `#efficacite`). Des jours témoins froids (sous −10 °C) la rendraient fiable : proposition, à décider par Marc.
 - Tarif **Flex D** (1er avril 2026), hiver du 1er déc. au 31 mars : 4,886 ¢/kWh jusqu'à 40 kWh × jours, puis
   9,103 ¢ ; **46,463 ¢/kWh pendant un événement de pointe** (6 h-10 h ou 16 h-20 h, avis la veille avant 15 h).
   Hors hiver : tarif D (7,065 / 11,142 ¢).
 - Stock de départ 2026-27 : inventaire mesuré de la pile, ≈ 876 bûches (≈ 4,1 cordes de face, bûches de 16 po,
   une seule rangée : confirmé par Marc).
-- Règles de chauffe (révisées le 2026-11-26) : événement toujours, en journée de chauffe complète (≥ 11 bûches, au plus 15) ;
-  réserve de 9 bûches par événement attendu ; jours ≤ −5 °C
-  jusqu'à 12 bûches ; surplus libéré dès le 1er janvier ; 50 bûches sous le plan → événements seulement.
-  Une seule implémentation : `outils/calculs/recommandation.py`. Le plan = la règle appliquée à la météo réelle
-  depuis l'inventaire ; la projection = la règle sur la prévision, puis la dépense moyenne des 3 hivers simulés.
+- Règles de chauffe (révisées le 2026-11-26 et le 2026-12-17) : événement toujours, en journée de chauffe complète
+  (≥ 11 bûches, plus si la fenêtre en demande, au plus 15) ; réserve de `regle_buches_evt` bûches par événement attendu
+  (11 depuis le 2026-12-17) ; jours ≤ −5 °C jusqu'à 12 bûches ; surplus libéré dès le 1er janvier ; 50 bûches sous le plan
+  → événements seulement. Une seule implémentation : `outils/calculs/recommandation.py`. Le plan = la règle appliquée à la
+  météo réelle depuis l'inventaire ; la projection = la règle sur la prévision, puis la même règle appliquée au stock
+  projeté sur la météo et les événements de chacun des 3 hivers simulés (moyenne des trois, avec leur fourchette).
+- Besoin de chauffage d'une fenêtre d'événement (issue #15) : a + b × DJ, mesuré sur les jours sans feu de la saison,
+  distinct le matin et le soir (`besoin_fenetre_matin`, `besoin_fenetre_soir`, provenance dans `besoin_fenetre_source`) ;
+  plage inconnue = matin. Un matin froid n'est pas entièrement couvert au plafond de 15 bûches : la couverture simulée des
+  fenêtres est un calcul, affiché comme tel (pas de « 100 % »).
 - Moment du feu (issue #10, révisé le 2026-11-26 et le 2026-12-06) : un seul feu gardé vivant toute la journée, conduit
   comme pendant l'hiver de référence. Allumer ≈ 1 h avant le moment visé (montée de 60 min), mais pas avant 6 h
   (`PLAN["allumage_tot"]`) : tout jour de feu s'allume à 6 h (pleine chaleur vers 7 h), même avec le seul événement de 16 h ;
@@ -182,7 +195,9 @@ Archives avec son tableau de bord figé. À revoir à ce moment : inventaire de 
   `2026-12-06-plan-de-feu-hiver-reference`) ; seuls le seuil de −15 °C (arbitraire) et l'intervalle des recharges restent à préciser.
   La décision et le nombre de bûches restent calculés sur la moyenne (max + min) / 2.
 - kWh horaires (issue #13, décision du 2026-12-06) : 5 blocs par jour ; la page Méthode (`#calibration`) compare les hypothèses
-  (facteur de pointe 1,25, fenêtre couverte à 100 % un jour d'événement) aux mesures. Elles ne changent pas les décisions ;
-  la couverture mesurée ne remplace l'hypothèse qu'à partir de 6 fenêtres d'événement avec feu. Recalage du modèle journalier :
-  à décider à la mi-janvier (décision 5 de l'issue #13).
-- Limite connue : la prime d'événement réelle n'est pas encore comptée dans les $ du tableau de bord.
+  (besoin de fenêtre, couverture calculée) aux mesures. Les paramètres du besoin sont figés dans les hypothèses ; la couverture
+  mesurée ne remplace le calcul qu'à partir de 6 fenêtres d'événement avec feu. Recalage du modèle journalier :
+  à décider à la mi-janvier (décision 5 de l'issue #13, correctif 5 de l'issue #15).
+- Limites connues : la prime d'événement réelle n'est pas encore comptée dans les $ du tableau de bord ; les kWh et $ évités
+  réels reposent sur le 4,87 supposé tant que l'efficacité mesurée n'a pas assez de jours de feu ; la référence de saison et le
+  besoin de fenêtre ne couvrent que des jours doux (DJ ≤ 21 au 2026-12-17) et sont extrapolés par grand froid.
