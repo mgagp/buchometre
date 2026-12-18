@@ -62,17 +62,18 @@ def etat(saison, aujourd_hui=None):
     fx = tuple(dt.date.fromisoformat(x) for x in saison["flex_d"])
     hv = saison["plan_meteo"]
 
-    # ---- simulation (protocole) : réserve par date, et dépense moyenne des 3 météos sous la règle (projection) ----
+    # ---- simulation (protocole) : réserve par date, et météo et événements des 3 hivers simulés (projection) ----
     SS = _lire("protocole_simulation_stock.csv")
-    reserve_par_date, moy = {}, {}
+    reserve_par_date, sim = {}, {}
     for r in SS:
         if not r["date_2026_2027"]:
             continue
         d = dt.date.fromisoformat(r["date_2026_2027"])
         if r["hiver_meteo"] == hv:
             reserve_par_date[d] = float(r["reserve_evt"])
-        moy.setdefault(d, []).append(float(r["buches"]))
-    moy = {d: sum(v) / len(v) for d, v in moy.items()}
+        pl = (r.get("plages") or "").split()
+        sim.setdefault(r["hiver_meteo"], {})[d] = {"t": float(r["t_moy"]), "dj": float(r["dj18"]), "coeur": r["coeur"] == "1",
+                                                   "plages": pl or [None] * int(r["evenements"])}
     dates_res = sorted(reserve_par_date)
 
     def reserve(d):
@@ -189,20 +190,30 @@ def etat(saison, aujourd_hui=None):
     plan_date = {"buches": bp, "kwh": bp * kb, "base": bp * kb * pb}
 
     # ---- projection : du dernier stock connu à la fin de la saison ----
-    # jours passés non saisis et jours prévus : la règle sur la météo connue ; au-delà : dépense moyenne des 3 météos sous la règle
-    proj, st_ = {}, stock
-    d = date_ref + J
-    while d <= fin:
-        n = regle_jour(d, st_, frein) if (d < vrai_auj or d <= horizon) else None
-        if n is None:
-            n = moy.get(d, 0)
-        n = min(n, max(st_, 0))
-        st_ -= n
-        proj[d] = {"stock": st_, "buches": n}
-        d += J
+    # jours passés non saisis et jours prévus : la règle sur la météo connue ; au-delà : la même règle (RG.decider), appliquée
+    # au stock projeté, sur la météo et les événements de chacun des 3 hivers simulés (issue #15). Projection = moyenne des
+    # 3 trajectoires ; la fourchette donne la plus basse et la plus haute.
+    def projeter(msim):
+        out, st_ = {}, stock
+        d = date_ref + J
+        while d <= fin:
+            n = regle_jour(d, st_, frein) if (d < vrai_auj or d <= horizon) else None
+            if n is None:
+                j = msim.get(d)
+                n = RG.decider(j["plages"], j["dj"], j["t"], j["coeur"], crit[0] <= d <= crit[1], RG.apres_liberation(d, rp["liberation"]),
+                               st_, reserve(d), H, kb, rp, frein)[0] if j else 0
+            n = min(n, max(st_, 0))
+            st_ -= n
+            out[d] = {"stock": st_, "buches": n}
+            d += J
+        return out
+    trajs = {h: projeter(m) for h, m in sorted(sim.items())} or {"": projeter({})}
+    proj = {d: {k: sum(t[d][k] for t in trajs.values()) / len(trajs) for k in ("stock", "buches")} for d in next(iter(trajs.values()))}
     bproj = sum(v["buches"] for v in proj.values())
+    fins = {h: (t[fin]["stock"] if fin in t else stock) for h, t in trajs.items()}
     projection_saison = {"buches": reel["buches"] + bproj, "kwh": reel["kwh"] + bproj * kb, "base": reel["base"] + bproj * kb * pb,
-                         "stock_fin": st_}
+                         "stock_fin": proj[fin]["stock"] if fin in proj else stock,
+                         "stock_fin_par_hiver": fins, "stock_fin_min": min(fins.values()), "stock_fin_max": max(fins.values())}
 
     # ---- recommandation : hier (fait), aujourd'hui, demain, après-demain ----
     hist_reco = lire_historique(saison)
@@ -305,7 +316,8 @@ def etat(saison, aujourd_hui=None):
         "critique": crit, "flex_d": fx,
         "stock": {"depart": stock0, "date_inventaire": date_inv, "actuel": stock, "date_reference": date_ref, "plan": plan_ref,
                   "reserve": reserve(auj), "marge": stock - reserve(auj), "ecart_plan": ecart_plan, "frein": frein,
-                  "fin_projetee": projection_saison["stock_fin"]},
+                  "fin_projetee": projection_saison["stock_fin"], "fin_projetee_min": projection_saison["stock_fin_min"],
+                  "fin_projetee_max": projection_saison["stock_fin_max"]},
         "reel": reel, "plan_date": plan_date, "projection_saison": projection_saison, "fourchette": fourchette, "plan_meteo": hv,
         "evenements": evts, "ev_bilan": ev_bilan, "heures": heures, "plafond_heures": saison.get("plafond_heures_evt", 120),
         "evts_historique": {h: v["evenements"] for h, v in P["evts_par_hiver"].items() if h != saison["id"]},

@@ -159,7 +159,8 @@ def bloc_stock(e):
         txt += f" Aucune saisie : stock = inventaire mesuré du {di}" + ("" if di.endswith(".") else ".")
     else:
         txt += f" Écart au plan : <b>{'+' if s['ecart_plan'] >= 0 else ''}{nb(s['ecart_plan'])}</b> bûches (au {ref})."
-    txt += f" Fin de saison projetée : ≈ {nb(s['fin_projetee'])} bûches."
+    txt += (f" Fin de saison projetée : ≈ {nb(s['fin_projetee'])} bûches (de {nb(s['fin_projetee_min'])} à {nb(s['fin_projetee_max'])} "
+            "selon la météo des 3 derniers hivers, la règle appliquée au stock réel).")
     alerte = ("<p class='alerte'>Le stock est plus de 50 bûches sous le plan : <b>événements seulement</b> jusqu'à revenir sur la courbe (règle 5).</p>" if s["frein"] else "")
     corps = (f"<p class='chiffre'>{nb(s['actuel'])} <span>bûches</span></p>" +
              jauge(s["actuel"], s["depart"], s["reserve"], s["plan"], "plan") +
@@ -193,7 +194,8 @@ def bloc_cumuls(e):
              mini_barre("kWh évités", r["kwh"], pd["kwh"], ps["kwh"]) +
              mini_barre("$ évités", r["base"], pd["base"], ps["base"], fmt=a0) + "</div>"
              f"<p class='petit'>Barre : réel · trait : plan à ce jour (règle de budget appliquée à la météo réelle depuis l'inventaire) · "
-             "chiffres : réel / plan à ce jour · saison projetée (réel, puis la règle sur la prévision, puis la dépense moyenne des 3 derniers hivers sous la règle). "
+             "chiffres : réel / plan à ce jour · saison projetée (réel, puis la règle sur la prévision, puis la même règle appliquée au stock réel sur la météo "
+             "et les événements de chacun des 3 derniers hivers, moyenne des trois). "
              "Les $ comptent l'électricité évitée hors prime d'événement. "
              + (f"Selon la météo des 3 derniers hivers, la valeur totale du plan, prime comprise, va de {a0(fo['base'][0])} à {a0(fo['base'][1])}." if fo else "") + "</p>")
     if not e["saisie"]:
@@ -239,7 +241,8 @@ def graphe_stock(e, h=270, w=480):
 def bloc_courbe(e):
     return bloc("Le stock dans le temps", graphe_stock(e) +
                 "<p class='petit'>Trait plein : stock réel (inventaire, puis saisies) · pointillé gris : ce que la règle aurait brûlé avec la météo réelle · "
-                "pointillé de couleur : projection jusqu'au 31 mars (prévision, puis dépense moyenne des 3 derniers hivers sous la règle) · "
+                "pointillé de couleur : projection jusqu'au 31 mars (la règle sur la prévision, puis la même règle appliquée au stock projeté sur la météo "
+                "de chacun des 3 derniers hivers ; moyenne des trois trajectoires) · "
                 "zone : réserve à garder pour les événements · ligne verticale : aujourd'hui.</p>",
                 "bloc-courbe", "courbe")
 
