@@ -203,7 +203,7 @@ def bloc_cumuls(e):
 
 def bloc_evenements(e):
     b = e["ev_bilan"]; f0, f1 = e["flex_d"]
-    cpt = [("annonce", "à venir"), ("couvert", "couverts"), ("manque", "manqués"), ("nonsaisi", "non saisis")]
+    cpt = [("annonce", "à venir"), ("couvert", "avec feu"), ("manque", "sans feu"), ("nonsaisi", "non saisis")]
     corps = ("<div class='compteurs'>" + "".join(f"<div class='compteur c-{k}'><b>{b[k] + (b['aujourdhui'] if k == 'annonce' else 0)}</b>{lib}</div>" for k, lib in cpt) +
              f"<div class='compteur'><b>{nb(e['heures'])} h</b>sur {e['plafond_heures']} h</div></div>")
     a_venir = [x for x in e["evenements"] if x["statut"] in ("annonce", "aujourdhui")]
@@ -213,7 +213,7 @@ def bloc_evenements(e):
     if not e["evenements"]:
         corps += f"<p class='vide'>Aucun événement pour l'instant : la saison Flex D va du {dfr(f0)} au {dfr(f1, annee=True)}.</p>"
     corps += rh.lignes_evenements(e.get("horaire") or {"n": 0})
-    corps += f"<p class='petit'>Données ouvertes d'Hydro-Québec (offre Flex D). Historique : {hist}. Couvert = feu saisi ce jour-là.</p>"
+    corps += f"<p class='petit'>Données ouvertes d'Hydro-Québec (offre Flex D). Historique : {hist}. Avec feu = feu saisi ce jour-là ; la part de la fenêtre réellement couverte se lit dans les kWh horaires.</p>"
     return bloc("Événements de pointe Flex D", corps, "bloc-evt", "evenements")
 
 

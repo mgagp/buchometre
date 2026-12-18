@@ -30,9 +30,17 @@ def regles(H):
     return {"seuil": H["regle_seuil_coeur"], "max": H["regle_max_coeur"], "liberation": H["regle_liberation"]}
 
 
-def besoin_fenetre(dj, H, cdj):
-    """kWh électriques de chauffage dans une fenêtre d'événement de 4 h."""
-    return 4 * H["facteur_pointe_horaire"] * cdj * dj / 24
+def matin(plage):
+    """Fenêtre du matin (6 h-10 h) ou plage inconnue (hiver simulé sans données HQ : traitement prudent du matin)."""
+    return not (plage and plage[:5] >= "12:00")
+
+
+def besoin_fenetre(dj, H, plage=None):
+    """kWh électriques de chauffage (sans la charge de base) dans une fenêtre d'événement de 4 h :
+    a + b × DJ, mesuré sur les jours sans feu de la saison (H["besoin_fenetre_matin"] pour 6 h-10 h et une plage inconnue,
+    H["besoin_fenetre_soir"] pour 16 h-20 h ; provenance dans H["besoin_fenetre_source"], issue #15)."""
+    a, b = H["besoin_fenetre_matin"] if matin(plage) else H["besoin_fenetre_soir"]
+    return max(a + b * dj, 0.0)
 
 
 def part_fenetre(plage, H):
@@ -41,9 +49,7 @@ def part_fenetre(plage, H):
     événement du matin (6 h-10 h, allumé à 6 h, pleine chaleur vers 7 h) → part_buche_dans_fenetre_matin (0,55).
     Plage inconnue (hiver simulé sans données HQ) : la valeur du matin, prudente (la plupart des événements Flex D
     tombent le matin)."""
-    if plage and plage[:5] >= "12:00":
-        return H["part_buche_dans_fenetre"]
-    return H["part_buche_dans_fenetre_matin"]
+    return H["part_buche_dans_fenetre_matin"] if matin(plage) else H["part_buche_dans_fenetre"]
 
 
 def liste_plages(evts):
@@ -53,30 +59,29 @@ def liste_plages(evts):
     return [None] * int(evts or 0)
 
 
-def buches_evt(dj, H, kb, cdj, plage=None):
+def buches_evt(dj, H, kb, plage=None):
     """Bûches pour couvrir la fenêtre d'un seul événement (besoin de la fenêtre / chaleur livrée dans la fenêtre)."""
-    return math.ceil(besoin_fenetre(dj, H, cdj) / (kb * part_fenetre(plage, H)))
+    return math.ceil(besoin_fenetre(dj, H, plage) / (kb * part_fenetre(plage, H)))
 
 
-def buches_jour_evt(evts, dj, H, kb, cdj):
+def buches_jour_evt(evts, dj, H, kb):
     """Règle 1 (décision de Marc du 2026-11-26) : un jour d'événement est une journée de chauffe complète.
     Bûches = le plus grand de : besoin des fenêtres, plafond des règles 3 et 4 (0,45 × DJ, au plus regle_max_coeur)
     et plancher d'une journée complète (regle_plancher_evt) ; au plus buches_max_jour."""
     pl = liste_plages(evts)
     if not pl:
         return 0
-    besoin = sum(buches_evt(dj, H, kb, cdj, p) for p in pl)
+    besoin = sum(buches_evt(dj, H, kb, p) for p in pl)
     return min(max(besoin, plafond(dj, H, H["regle_max_coeur"]), H["regle_plancher_evt"]), H["buches_max_jour"])
 
 
-def kwh_dans_fenetres(kwh, evts, dj, H, cdj):
+def kwh_dans_fenetres(kwh, evts, dj, H):
     """kWh évités pendant les fenêtres d'événement : chaque fenêtre reçoit sa part du feu du jour
     (× part_fenetre), plafonnée par son besoin."""
     pl = liste_plages(evts)
     if not pl:
         return 0.0
-    b = besoin_fenetre(dj, H, cdj)
-    return sum(min(b, kwh / len(pl) * part_fenetre(p, H)) for p in pl)
+    return sum(min(besoin_fenetre(dj, H, p), kwh / len(pl) * part_fenetre(p, H)) for p in pl)
 
 
 def plafond(dj, H, maxi):
@@ -88,14 +93,14 @@ def apres_liberation(d, lib):
     return d.strftime("%m-%d") >= lib and d.month <= 3
 
 
-def decider(nevt, dj, t, coeur, dans_crit, apres_lib, stock, reserve, H, kb, cdj, rp=None, frein=False):
+def decider(nevt, dj, t, coeur, dans_crit, apres_lib, stock, reserve, H, kb, rp=None, frein=False):
     """Règle de budget pour un jour → (bûches, règle appliquée). nevt : nombre d'événements ou liste de leurs plages.
     1 : événement annoncé → toujours, journée de chauffe complète (buches_jour_evt) ; 5 : plus de 50 bûches sous le plan → événements seulement ;
     3 : jour cœur d'un creux froid, T moy ≤ seuil, période critique → feu (≤ max) si le stock reste au-dessus de la réserve ;
     4 : surplus libéré dès le 1er janvier, T moy ≤ 0 °C, même condition de réserve ; 2 : feu refusé pour protéger la réserve."""
     rp = rp or regles(H)
     if nevt:
-        return min(buches_jour_evt(nevt, dj, H, kb, cdj), stock), "1"
+        return min(buches_jour_evt(nevt, dj, H, kb), stock), "1"
     if frein:
         return 0, "5"
     if coeur and t <= rp["seuil"] and dans_crit:
@@ -261,7 +266,7 @@ def recommander(d, jour, plages, stock, reserve, ecart_plan, P, saison, frein=Fa
            ou None si la prévision manque ;
     plages : événements Flex D annoncés ce jour (« 06:00-10:00 ») ; stock, reserve en bûches.
     Renvoie {feu: True|False|None, buches, regle, moment, plan, raison, evenement}."""
-    H = P["hypotheses"]; kb = P["kwh_par_buche"]; cdj = P["coef"][1]; rp = regles(H)
+    H = P["hypotheses"]; kb = P["kwh_par_buche"]; rp = regles(H)
     crit0, crit1 = (dt.date.fromisoformat(P["critique"][k]) for k in ("debut", "fin"))
     fx0, _ = (dt.date.fromisoformat(x) for x in saison["flex_d"])
     evt = " et ".join(plage_fr(p) for p in plages)
@@ -269,11 +274,11 @@ def recommander(d, jour, plages, stock, reserve, ecart_plan, P, saison, frein=Fa
     # Règle 1 en premier, même sans prévision (on prend alors le plancher d'une journée complète)
     if plages:
         dj = max(18 - t, 0) if t is not None else None
-        n0 = buches_jour_evt(plages, dj, H, kb, cdj) if dj is not None else H["regle_plancher_evt"]
+        n0 = buches_jour_evt(plages, dj, H, kb) if dj is not None else H["regle_plancher_evt"]
         n = min(n0, int(stock))
         pl = plan_feu(n, "1", plages, jour)
         fen = ((" ; la fenêtre seule en demande " if len(plages) == 1 else " ; les fenêtres seules en demandent ")
-               + str(sum(buches_evt(dj, H, kb, cdj, p) for p in plages))) if dj is not None else ""
+               + str(sum(buches_evt(dj, H, kb, p) for p in plages))) if dj is not None else ""
         return {"feu": True, "buches": n, "regle": "1", "moment": texte_plan(pl), "plan": pl, "evenement": evt,
                 "raison": f"événement Flex D annoncé ({evt}) : journée de chauffe complète, environ {n} bûches{fen} ; "
                           f"un seul feu gardé vivant, allumé environ 1 h avant (pas avant {_h(PLAN['allumage_tot'])})"
@@ -283,7 +288,7 @@ def recommander(d, jour, plages, stock, reserve, ecart_plan, P, saison, frein=Fa
                 "raison": "prévision indisponible (mode ouvert) : la règle n'est pas appliquée ; décider au jugé, un événement annoncé par Hydro-Québec reste prioritaire"}
     dj = max(18 - t, 0)
     dans_crit = crit0 <= d <= crit1
-    n, regle = decider(0, dj, t, jour.get("coeur"), dans_crit, apres_liberation(d, rp["liberation"]), stock, reserve, H, kb, cdj, rp, frein)
+    n, regle = decider(0, dj, t, jour.get("coeur"), dans_crit, apres_liberation(d, rp["liberation"]), stock, reserve, H, kb, rp, frein)
     tt = f"{fmt(t)} °C"
     if regle == "3":
         r = f"jour cœur d'un creux froid : {tt} prévus, sous le seuil de {fmt(rp['seuil'])} °C (jusqu'à {n} bûches)"

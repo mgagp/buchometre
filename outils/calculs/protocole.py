@@ -31,7 +31,12 @@ H = {
     "credit_hivernal_2026": 0.58490,    # $/kWh effacé (option fermée aux nouveaux abonnés depuis le 2026-03-31)
     "part_buche_dans_fenetre": 0.70,    # part de la chaleur d'une bûche livrée dans la fenêtre de 16 h-20 h, feu allumé à 6 h, déjà à pleine chaleur (hypothèse)
     "part_buche_dans_fenetre_matin": 0.55,  # 2026-11-26 (Marc) : fenêtre de 6 h-10 h, feu allumé à 6 h, pleine chaleur vers 7 h 30 (hypothèse)
-    "facteur_pointe_horaire": 1.25,     # besoin de chauffage aux heures 6-10 h / 16-20 h vs moyenne du jour (hypothèse)
+    # besoin de chauffage électrique (sans la charge de base) dans une fenêtre de 4 h = a + b × DJ (issue #15, 2026-12-17 ;
+    # avant : 4 × 1,25 × 2,29 × DJ / 24, soit ≈ 14 kWh à 30 DJ, matin comme soir). Plage inconnue : valeur du matin (prudente).
+    "besoin_fenetre_matin": [4.5, 1.14],   # 6-10 h : bloc mesuré 6,5 + 1,14 × DJ, moins 4 h × 0,49 kWh/h de charge de base
+    "besoin_fenetre_soir": [-0.4, 0.63],   # 16-20 h : bloc mesuré 1,6 + 0,63 × DJ, moins 4 h × 0,49 kWh/h
+    "besoin_fenetre_source": "régression du 2026-12-17 sur les 28 jours sans feu de 2026-27 (19 nov. au 16 déc., relève R, "
+                             "météo EC, DJ 8,7 à 20,8) ; charge de base = médiane du minimum horaire (0,49 kWh/h)",
     "buches_par_dj": 0.45,              # plafond « raisonnable » de bûches/jour = 0,45 × degrés-jours (≈ 9 à 20 DJ, 13 à 30 DJ)
     "buches_max_jour": 15,              # maximum observé en 2023-24
     "seuil_creux": -2.0,                # anomalie (°C) sous la médiane mobile 31 j pour former un creux
@@ -43,8 +48,9 @@ H = {
     "cordes_restantes_ancien": 1.5,
     "buches_par_corde": 232,            # dérivé : 928 bûches projetées / 4 cordes (2023-24) — fragile
     "prix_corde_remplacement": 131.25,  # 425 $ / 4 + 25 $
-    "regle_buches_evt": 9,              # 2026-11-26 (Marc) : bûches réservées par événement attendu (avant : 5) ; ≈ 9 par événement
-                                        # quand chaque jour d'événement est une journée complète (2024-26 : 8,8 bûches par événement)
+    "regle_buches_evt": 11,             # bûches réservées par événement attendu = bûches d'une journée complète par événement, jours
+                                        # d'événement réels de 2024-26 (stock["buches_par_evt_hist"]) : 10,6 avec le besoin de fenêtre
+                                        # mesuré (issue #15, 2026-12-17) ; avant : 9 (≈ 8,9 avec l'ancien besoin, décision du 2026-11-26)
     "regle_plancher_evt": 11,           # 2026-11-26 (Marc) : un jour d'événement est une journée de chauffe complète, au moins 11 bûches
                                         # (comme les règles 3 et 4 par grand froid ; avant : 4-5 bûches pour la seule fenêtre)
     "regle_seuil_coeur": -5.0,          # révisé 2026-11-22 (stock 876) : feu un jour cœur si T moy prévue ≤ −5 °C (avant : −8 °C)
@@ -200,8 +206,9 @@ def analyser(ecrire=True):
         proba.append({"de": a, "a": b, "jours": len(js), "jours_evt": e, "p": e / len(js) if js else 0})
 
     # ---------- simulation ----------
-    def besoin_fenetre(dj):
-        return 4 * H["facteur_pointe_horaire"] * cdj * dj / 24  # kWh électriques de chauffage dans une fenêtre de 4 h
+    def besoin_fenetre(j):
+        """kWh électriques de chauffage dans les fenêtres d'événement du jour (calculs/recommandation.py)."""
+        return sum(RG.besoin_fenetre(j["dj"], H, p) for p in RG.liste_plages(j["pl"]))
 
     def plafond(dj):
         return min(H["buches_max_jour"], round(H["buches_par_dj"] * dj))
@@ -228,7 +235,7 @@ def analyser(ecrire=True):
         reste = B
         evts = sorted([j for j in js if j["nevt"]], key=lambda j: -j["dj"])
         for j in evts:
-            n = min(RG.buches_jour_evt(j["pl"], j["dj"], H, kb, cdj), reste); c[j["date"]] = n; reste -= n
+            n = min(RG.buches_jour_evt(j["pl"], j["dj"], H, kb), reste); c[j["date"]] = n; reste -= n
         cands = sorted([j for j in js if not j["nevt"] and j.get("creux") and dans(j, crit_deb, crit_fin)], key=lambda j: (-int(j.get("coeur", False)), -j["dj"]))
         for j in cands:
             n = min(plafond(j["dj"]), reste); c[j["date"]] = n; reste -= n
@@ -240,9 +247,9 @@ def analyser(ecrire=True):
             for j in js:
                 b = plan[j["date"]]
                 kwh = kb * b
-                besoin = j["nevt"] * besoin_fenetre(j["dj"])
+                besoin = besoin_fenetre(j)
                 if nomS == "cible":
-                    dans_f = RG.kwh_dans_fenetres(kwh, j["pl"], j["dj"], H, cdj)
+                    dans_f = RG.kwh_dans_fenetres(kwh, j["pl"], j["dj"], H)
                 else:
                     dans_f = min(besoin, kwh * 4 * j["nevt"] / 24)
                 base = kwh * F["p2_hiver"] * tx
@@ -273,15 +280,16 @@ def analyser(ecrire=True):
             mois_evt[j["date"].month] = mois_evt.get(j["date"].month, 0) + j["evt"] / 2
     def n_evt_jour(j):
         """Règle 1 : un jour d'événement est une journée complète (calculs/recommandation.py)."""
-        return RG.buches_jour_evt(j.get("pl", j["nevt"]), j["dj"], H, kb, cdj)
+        return RG.buches_jour_evt(j.get("pl", j["nevt"]), j["dj"], H, kb)
     def evaluer(js, plan):
-        tot = {"buches": 0, "base": 0, "prime": 0, "prime_kwh": 0, "jours_feu": 0, "jours_evt": 0, "evt": 0, "evt_couverts": 0, "par_mois": {}}
+        tot = {"buches": 0, "base": 0, "prime": 0, "prime_kwh": 0, "jours_feu": 0, "jours_evt": 0, "jours_avec_evt": 0, "evt": 0, "evt_couverts": 0,
+               "par_mois": {}}
         for j in js:
             b = plan.get(j["date"], 0); kwh = kb * b
-            besoin = j["nevt"] * besoin_fenetre(j["dj"])
-            dans_f = RG.kwh_dans_fenetres(kwh, j["pl"], j["dj"], H, cdj)
+            besoin = besoin_fenetre(j)
+            dans_f = RG.kwh_dans_fenetres(kwh, j["pl"], j["dj"], H)
             tot["buches"] += b; tot["base"] += kwh * F["p2_hiver"] * tx; tot["prime"] += dans_f * (F["pointe"] - F["p2_hiver"]) * tx
-            tot["prime_kwh"] += dans_f; tot["jours_feu"] += b > 0; tot["evt"] += j["nevt"]; tot["jours_evt"] += (j["nevt"] > 0 and b > 0)
+            tot["prime_kwh"] += dans_f; tot["jours_feu"] += b > 0; tot["evt"] += j["nevt"]; tot["jours_evt"] += (j["nevt"] > 0 and b > 0); tot["jours_avec_evt"] += j["nevt"] > 0
             tot["evt_couverts"] += j["nevt"] if (besoin and dans_f >= 0.95 * besoin) else 0
             k = j["date"].strftime("%m"); tot["par_mois"][k] = tot["par_mois"].get(k, 0) + b
         tot["valeur"] = tot["base"] + tot["prime"]
@@ -293,7 +301,7 @@ def analyser(ecrire=True):
             reserve = H["regle_buches_evt"] * H["evts_attendus"] * part_apres(jour_saison(j["date"]))
             # règle de budget canonique (calculs/recommandation.py)
             n, _ = RG.decider(j["pl"], j["dj"], j["t"], j.get("coeur"), dans(j, crit_deb, crit_fin),
-                              RG.apres_liberation(j["date"], rp["liberation"]), st_, reserve, H, kb, cdj, rp)
+                              RG.apres_liberation(j["date"], rp["liberation"]), st_, reserve, H, kb, rp)
             plan[j["date"]] = n; st_ -= n
             courbe.append((j["date"].isoformat(), round(st_), round(reserve)))
         return plan, courbe
@@ -325,12 +333,12 @@ def analyser(ecrire=True):
                 stk = B
                 for j in js:
                     b = pr.get(j["date"], 0); stk -= b
-                    kwh = kb * b; besoin = j["nevt"] * besoin_fenetre(j["dj"]); dans_f = RG.kwh_dans_fenetres(kwh, j["pl"], j["dj"], H, cdj)
+                    kwh = kb * b; dans_f = RG.kwh_dans_fenetres(kwh, j["pl"], j["dj"], H)
                     if j["date"].month == 2 and j["date"].day == 29:
                         continue
                     sims_stock.append({"hiver_meteo": nom, "date_2026_2027": j["date"].replace(year=j["date"].year + (2026 - y)).isoformat(),
                                        "t_moy": j["t"], "dj18": round(j["dj"], 1), "creux": j.get("creux", ""), "coeur": int(bool(j.get("coeur"))),
-                                       "evenements": j["nevt"], "buches": b, "stock_restant": stk, "reserve_evt": dict((d, rv) for d, _, rv in cr)[j["date"].isoformat()],
+                                       "evenements": j["nevt"], "plages": " ".join(p for p in j["pl"] if p), "buches": b, "stock_restant": stk, "reserve_evt": dict((d, rv) for d, _, rv in cr)[j["date"].isoformat()],
                                        "kwh_evites": round(kwh, 1), "kwh_evites_pointe": round(dans_f, 2), "kwh_sans_feu": round(c0 + cdj * j["dj"], 1),
                                        "kwh_avec_feu": round(c0 + cdj * j["dj"] - kwh, 1), "valeur_base": round(kwh * F["p2_hiver"] * tx, 2),
                                        "valeur_pointe": round(dans_f * (F["pointe"] - F["p2_hiver"]) * tx, 2)})
@@ -340,13 +348,30 @@ def analyser(ecrire=True):
             t = evaluer(js, pr); t["reste"] = B - t["buches"]; t["stock_initial"] = B
             r[lab] = {k: (round(v, 2) if not isinstance(v, dict) else {kk: round(vv) for kk, vv in v.items()}) for k, v in t.items()}
         stock_res[nom] = r
+    buches_par_evt_hist = {}
+    for nom in ("2024-2025", "2025-2026"):
+        y = HIVERS[nom]
+        je = [j for j in jours if j["hiver"] == nom and dt.date(y, 12, 1) <= j["date"] <= dt.date(y + 1, 3, 31) and j["evt"]]
+        buches_par_evt_hist[nom] = {"jours": len(je), "evenements": sum(j["evt"] for j in je),
+                                    "buches": sum(RG.buches_jour_evt(j["plages"], j["dj"], H, kb) for j in je)}
+    tot_e = sum(v["evenements"] for v in buches_par_evt_hist.values())
+    buches_par_evt_hist["ensemble"] = {"evenements": tot_e, "buches": sum(v["buches"] for v in buches_par_evt_hist.values()),
+                                       "jours": sum(v["jours"] for v in buches_par_evt_hist.values())}
+    for v in buches_par_evt_hist.values():
+        v["par_evt"] = v["buches"] / v["evenements"] if v["evenements"] else None
     stock = {"buches": stock0, "cordes": stock0 / H["buches_par_corde"], "valeur_remplacement": stock0 / H["buches_par_corde"] * H["prix_corde_remplacement"],
              "inventaire": {k: v for k, v in INV.items() if k != "sections"}, "resultats": stock_res,
              "courbes": courbes_stock, "evts_par_mois_moyen": mois_evt,
              # besoin de la seule fenêtre (matin / après-midi) et bûches d'un jour d'événement, de −6 °C à −18 °C
-             "buches_par_evt_typ": [RG.buches_evt(dj, H, kb, cdj, "06:00-10:00") for dj in (24, 28, 32, 36)],
-             "buches_par_evt_typ_pm": [RG.buches_evt(dj, H, kb, cdj, "16:00-20:00") for dj in (24, 28, 32, 36)],
-             "buches_jour_evt_typ": [n_evt_jour({"nevt": 1, "dj": dj}) for dj in (24, 28, 32, 36)]}
+             "dj_typ": [24, 28, 32, 36],
+             "besoin_fenetre_typ": [round(RG.besoin_fenetre(dj, H, "06:00-10:00"), 1) for dj in (24, 28, 32, 36)],
+             "besoin_fenetre_typ_pm": [round(RG.besoin_fenetre(dj, H, "16:00-20:00"), 1) for dj in (24, 28, 32, 36)],
+             "buches_par_evt_typ": [RG.buches_evt(dj, H, kb, "06:00-10:00") for dj in (24, 28, 32, 36)],
+             "buches_par_evt_typ_pm": [RG.buches_evt(dj, H, kb, "16:00-20:00") for dj in (24, 28, 32, 36)],
+             "buches_jour_evt_typ": [n_evt_jour({"nevt": 1, "dj": dj}) for dj in (24, 28, 32, 36)],
+             # dérivation de la réserve par événement (regle_buches_evt) : bûches d'une journée complète par événement,
+             # jours d'événement réels de 2024-25 et 2025-26 (plages et météo réelles)
+             "buches_par_evt_hist": buches_par_evt_hist}
 
     # courbe « part des bûches → part du gain » (stratégie ciblée)
     courbes = {}

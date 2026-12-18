@@ -22,7 +22,7 @@ TOL = 0.05  # kWh : tolérance d'arrondi pour comparer deux sources
 TRANCHES = [("≥ 5 °C", 5, 99), ("0 à 5 °C", 0, 5), ("−5 à 0 °C", -5, 0), ("−10 à −5 °C", -10, -5),
             ("−15 à −10 °C", -15, -10), ("< −15 °C", -99, -15)]
 CIBLE_TRANCHE = 3   # jours par tranche et par état (2 = minimum, 5 = plafond) : décision du 2026-12-06
-MIN_EVT_MESURE = 6  # jours d'événement avec feu avant de remplacer l'hypothèse « fenêtre couverte à 100 % »
+MIN_EVT_MESURE = 6  # fenêtres d'événement avec feu avant de remplacer la couverture calculée par la mesure
 
 
 # ---------------------------------------------------------------- lecture de l'export

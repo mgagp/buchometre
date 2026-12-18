@@ -407,7 +407,7 @@ def main(quand):
              "<h2>À décider ou à faire</h2><ol>"
              "<li><b>Confirmer l'inventaire</b> : nombre de rangées en profondeur (une seule présumée) ; idéalement, compter un carré de 2 × 2 pi à deux ou trois endroits pour vérifier la densité de 6,7 bûches/pi². "
              "Un vrai recomptage ultérieur va dans la colonne <code>stock_compte</code>.</li>"
-             "<li><b>Achat d'appoint</b> : non recommandé (le stock couvre tous les événements ; une corde de plus irait à des jours ordinaires) ; à revoir seulement si un recomptage donne moins de ≈ 300 bûches.</li>"
+             "<li><b>Achat d'appoint</b> : non recommandé (le stock permet un feu chaque jour d'événement ; une corde de plus irait surtout à des jours ordinaires) ; à revoir seulement si un recomptage donne moins de ≈ 300 bûches.</li>"
              "<li><b>Mesure des événements</b> : télécharger les kWh <b>horaires</b> de l'Espace client les jours d'événement pour mesurer l'effet réel du feu dans la fenêtre 6-10 h / 16-20 h.</li>"
              "<li><b>Jours témoins</b> : un jour froid sans feu par mois environ.</li>"
              "<li><b>Données à ajouter</b> : poids moyen d'une bûche (peser 10 bûches), absences, export CSV quotidien de l'Espace client.</li></ol>"

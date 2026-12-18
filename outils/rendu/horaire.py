@@ -106,13 +106,21 @@ def section_calibration(hz, H):
     mods = [hz["fenetres"][k]["modele"] for k in ("6_10", "16_20")]
     mod_txt = " ; ".join(f"{LIB_BLOCS[k]} : {nb(m[0], 1).replace('-', '−')} + {nb(m[1], 2).replace('-', '−')} × DJ" if m else f"{LIB_BLOCS[k]} : en attente (6 jours sans feu et 4 DJ d'écart)"
                          for k, m in zip(("6_10", "16_20"), mods))
+    bs = hz["base"] or 0
+    chauf_txt = " ; ".join(f"{LIB_BLOCS[k]} : {nb(m[0] - 4 * bs, 1).replace('-', '−')} + {nb(m[1], 2)} × DJ" for k, m in zip(("6_10", "16_20"), mods) if m) or "en attente"
+    hyp = lambda c: f"{nb(c[0], 1).replace('-', '−')} + {nb(c[1], 2)} × DJ"
     rows = [
-        ("Facteur de pointe (besoin en fenêtre / moyenne du jour)", f"{nb(H['facteur_pointe_horaire'], 2)} (hypothèse, chauffage seul)",
-         f"6–10 h : {rap('6_10')} ; 16–20 h : {rap('16_20')}", "indicateur sur la consommation totale des jours sans feu"),
-        ("Charge de base (kWh par heure, minimum horaire)", "non modélisée", nb(hz["base"], 2) if hz["base"] is not None else "en attente",
+        ("Besoin de chauffage en fenêtre (sans la charge de base), selon les degrés-jours",
+         f"6–10 h : {hyp(H['besoin_fenetre_matin'])} ; 16–20 h : {hyp(H['besoin_fenetre_soir'])} (paramètres figés, {H['besoin_fenetre_source']})",
+         chauf_txt, "mesuré = bloc des jours sans feu − 4 h × charge de base ; décisions : paramètres figés, à revoir par grand froid"),
+        ("Rapport fenêtre / moyenne du jour (consommation totale)", "—", f"6–10 h : {rap('6_10')} ; 16–20 h : {rap('16_20')}",
+         "indicateur sur la consommation totale des jours sans feu"),
+        ("Charge de base (kWh par heure, minimum horaire)", "retirée du besoin", nb(hz["base"], 2) if hz["base"] is not None else "en attente",
          f"médiane des {hz.get('n_sans_feu', 0)} jours sans feu"),
-        ("kWh en fenêtre sans feu, selon les degrés-jours", "4 × 1,25 × pente × DJ / 24", mod_txt, "régression sur les jours sans feu"),
-        ("Couverture de la fenêtre par le feu, jour d'événement", "100 % (11 bûches et plus)", st_evt, "remplace l'hypothèse dès 6 fenêtres"),
+        ("kWh en fenêtre sans feu (consommation totale)", "—", mod_txt, "régression sur les jours sans feu"),
+        ("Couverture de la fenêtre par le feu, jour d'événement", f"calculée : part de la chaleur du feu dans la fenêtre ({_pc(H['part_buche_dans_fenetre_matin'])} le matin, "
+         f"{_pc(H['part_buche_dans_fenetre'])} le soir) contre le besoin ; un matin froid n'est pas entièrement couvert au plafond de {H['buches_max_jour']} bûches",
+         st_evt, f"remplace le calcul dès {hz['min_evt']} fenêtres"),
         ("Couverture de la fenêtre, tous les jours de feu", "—", f"médiane {_pc(sorted(covs)[len(covs) // 2])} ({len(covs)} fenêtres)" if covs else "en attente du premier feu",
          "même mesure hors événement"),
     ]

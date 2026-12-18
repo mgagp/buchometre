@@ -68,13 +68,18 @@ def main(quand, a_faire=""):
     jalons = [("1er déc.", "12-01"), ("1er janv.", "01-01"), ("1er févr.", "02-01"), ("1er mars", "03-01")]
     res_j = {lib: cc[CENTRAL].get(k, (None, None))[1] for lib, k in jalons}
     stk_j = {lib: [cc[h].get(k, (None, None))[0] for h in complets] for lib, k in jalons}
+    # couverture simulée des fenêtres (besoin mesuré, issue #15) et jours d'événement avec feu, par météo
+    cov_txt = " · ".join(f"{r['evt_couverts']:.0f}/{r['evt']:.0f}" for r in rg)
+    tout_couvert = all(r["evt_couverts"] == r["evt"] for r in rg)
+    feu_evt = "chaque" if all(r["jours_evt"] == r["jours_avec_evt"] for r in rg) else "presque chaque"
     bpe = SK["buches_par_evt_typ"]; bpe_pm = SK.get("buches_par_evt_typ_pm", bpe); bje = SK.get("buches_jour_evt_typ", bpe)
     h = ["<div class='cartes'>",
          carte(f"≈ {NB}", f"bûches en stock (≈ {nb(SK['cordes'], 1)} cordes)", "prov", "inventaire.html", f"inventaire mesuré de la pile, 22 nov. ; fourchette {SK['inventaire']['param']['fourchette_retenue'][0]}–{SK['inventaire']['param']['fourchette_retenue'][1]} ; une seule rangée (confirmé)"),
          carte(f"{min(r['jours_feu'] for r in rg):.0f}–{max(r['jours_feu'] for r in rg):.0f}", "jours de feu que le stock permet", "neutre", "protocole-sim.html", "selon la météo des 3 hivers"),
          carte(f"{argent(min(r['valeur'] for r in rg), 0)}–{argent(max(r['valeur'] for r in rg), 0)}", "valeur évitée cet hiver (règle)", "ok", "protocole-sim.html",
                f"optimum a posteriori {argent(min(r['valeur'] for r in op), 0)}–{argent(max(r['valeur'] for r in op), 0)} ; feu chaque jour {argent(min(r['valeur'] for r in qd), 0)}–{argent(max(r['valeur'] for r in qd), 0)}"),
-         carte("100 %", "événements Flex D couverts", "ok", "protocole-sim.html", f"{min(r['evt'] for r in rg):.0f} à {max(r['evt'] for r in rg):.0f} événements selon l'hiver"),
+         carte(f"{sum(r['evt_couverts'] for r in rg):.0f}/{sum(r['evt'] for r in rg):.0f}", "fenêtres Flex D couvertes (simulation, 3 hivers)",
+               "ok" if tout_couvert else "prov", "protocole-sim.html", f"{cov_txt} selon l'hiver ; un feu {feu_evt} jour d'événement"),
          carte(f"{bje[0]}–{bje[-1]}", "bûches un jour d'événement", "neutre", "#regles", "journée de chauffe complète, un seul feu gardé vivant"),
          carte(f"+{argent(min(marg_r), 0)}–{argent(max(marg_r), 0)}", "valeur d'une corde de plus (règle)", "ko", "#appoint", f"pour ≈ {argent(H['prix_corde_remplacement'], 0)} : achat d'appoint non rentable"),
          "</div>"]
@@ -86,9 +91,11 @@ def main(quand, a_faire=""):
              f"<li><b>Ensuite les jours cœur des creux froids</b> : le modèle 2023-24 (kWh = {nb(P['coef'][0], 1)} + {nb(P['coef'][1], 2)} × degrés-jours − {nb(kb, 2)} × bûches) "
              "donne le même gain par bûche quel que soit le froid. Viser les jours froids sert à être prêt pour les grappes d'événements (presque toujours par grand froid) "
              "et à brûler quand la maison peut absorber la chaleur (≈ 0,45 bûche par degré-jour au plus).</li>"
-             f"<li><b>Résultat</b> : en suivant la règle de budget ci-dessous, le stock couvre <b>tous les événements</b> et ≈ {min(r['jours_feu'] for r in rg):.0f} à {max(r['jours_feu'] for r in rg):.0f} jours de feu, "
+             f"<li><b>Résultat</b> : en suivant la règle de budget ci-dessous, le stock permet un feu {feu_evt} jour d'événement et ≈ {min(r['jours_feu'] for r in rg):.0f} à {max(r['jours_feu'] for r in rg):.0f} jours de feu, "
              f"pour ≈ {argent(min(r['valeur'] for r in rg), 0)} à {argent(max(r['valeur'] for r in rg), 0)} d'électricité évitée (taxes incl.), contre {argent(min(r['valeur'] for r in qd), 0)} à "
-             f"{argent(max(r['valeur'] for r in qd), 0)} si on étalait le même bois sur chaque jour. Avec ce stock, le bois n'est plus la contrainte : voir <a href='#revision'>ce que change l'inventaire</a>.</li></ol></div>")
+             f"{argent(max(r['valeur'] for r in qd), 0)} si on étalait le même bois sur chaque jour. "
+             f"La fenêtre elle-même n'est entièrement couverte que pour {cov_txt} événements (selon l'hiver) : un matin froid demande plus de chaleur "
+             f"que le plafond de {H['buches_max_jour']} bûches n'en livre dans la fenêtre. Voir <a href='#revision'>ce que change l'inventaire</a>.</li></ol></div>")
     h.append("<h2 id='tarif'>Le tarif Flex D (confirmé)</h2>"
              "<table><tr><th>Élément</th><th>Flex D, tarifs au 1er avril 2026</th></tr>"
              f"<tr><td>Hiver (1er déc.–31 mars), hors événement</td><td>{nb(F['p1_hiver'] * 100, 3)} ¢/kWh jusqu'à 40 kWh × jours de la période, puis <b>{nb(F['p2_hiver'] * 100, 3)} ¢</b></td></tr>"
@@ -108,9 +115,14 @@ def main(quand, a_faire=""):
                  ("Pour comparaison : tarif D 2026, 2e tranche", TD["p2"], V["tarif_D"])]) + "</table>"
              f"<p class='petit'>Valeur = {nb(kb, 2)} kWh/bûche × prix × 1,14975 (TPS+TVQ). Pendant un événement, on suppose qu'une bûche livre {pct(H['part_buche_dans_fenetre'])} "
              f"de sa chaleur dans la fenêtre de 16 h (feu allumé dès 6 h, déjà à pleine chaleur), mais seulement {pct(H['part_buche_dans_fenetre_matin'])} dans celle de 6 h (feu allumé à 6 h, pleine chaleur vers 7 h 30), "
-             f"et que le besoin de chauffage dans la fenêtre est plafonné (≈ {nb(H['facteur_pointe_horaire'], 2)} × la moyenne horaire du jour) : "
-             f"la fenêtre seule demande {bpe[0]} à {bpe[-1]} bûches le matin, {bpe_pm[0]} à {bpe_pm[-1]} l'après-midi (−6 °C à −18 °C). "
-             f"Le jour d'un événement reste une journée de chauffe complète ({bje[0]} à {bje[-1]} bûches).</p>")
+             f"et que le besoin de chauffage électrique dans la fenêtre, sans la charge de base, suit les kWh horaires mesurés les jours sans feu de la saison : "
+             f"≈ {nb(H['besoin_fenetre_matin'][0], 1)} + {nb(H['besoin_fenetre_matin'][1], 2)} × degrés-jours le matin, "
+             f"{nb(H['besoin_fenetre_soir'][0], 1).replace('-', '−')} + {nb(H['besoin_fenetre_soir'][1], 2)} × degrés-jours le soir "
+             f"({E(H['besoin_fenetre_source'])}). De −6 °C à −18 °C, cela fait {nb(SK['besoin_fenetre_typ'][0])} à {nb(SK['besoin_fenetre_typ'][-1])} kWh le matin "
+             f"et {nb(SK['besoin_fenetre_typ_pm'][0])} à {nb(SK['besoin_fenetre_typ_pm'][-1])} kWh le soir : la fenêtre seule demande {bpe[0]} à {bpe[-1]} bûches le matin, "
+             f"{bpe_pm[0]} à {bpe_pm[-1]} l'après-midi. Ces degrés-jours dépassent ceux des jours mesurés : le besoin y est extrapolé. "
+             f"Le jour d'un événement reste une journée de chauffe complète ({bje[0]} à {bje[-1]} bûches, au plus {H['buches_max_jour']}). "
+             "<span class='petit'>Avant le 17 déc. 2026 : un facteur de pointe supposé de 1,25 × la moyenne horaire du jour, soit environ trois fois moins le matin.</span></p>")
     IV = SK["inventaire"]; RA = H["regle_ancienne"]
     anc = [SR[hh]["ancien_ancienne_regle"] for hh in complets]; sar = [SR[hh]["stock_ancienne_regle"] for hh in complets]
     sb = [SR[hh]["regle_stock_bas"] for hh in complets]; sh = [SR[hh]["regle_stock_haut"] for hh in complets]
@@ -128,9 +140,9 @@ def main(quand, a_faire=""):
              "<li><b>Coût</b> : déjà payé (coût irrécupérable) ; il n'entre pas dans la décision de brûler. "
              f"Repère secondaire : valeur de remplacement ≈ {argent(H['prix_corde_remplacement'])} la corde (425 $ ÷ 4 + 25 $), soit ≈ {argent(SK['valeur_remplacement'], 0)} pour le stock.</li></ul>")
     h.append("<h2 id='revision'>Ce que change l'inventaire (révision du 22 nov. 2026)</h2>"
-             "<table><tr><th>Simulation (3 météos)</th><th>Stock</th><th>Jours de feu</th><th>Bûches brûlées</th><th>Restantes au 31 mars</th><th>Événements couverts</th><th>Valeur évitée</th></tr>" +
+             "<table><tr><th>Simulation (3 météos)</th><th>Stock</th><th>Jours de feu</th><th>Bûches brûlées</th><th>Restantes au 31 mars</th><th>Fenêtres couvertes</th><th>Valeur évitée</th></tr>" +
              "".join(f"<tr{' class=tot' if k == 'rg' else ''}><td>{lib}</td><td class=n>{L[0]['stock_initial']:.0f}</td><td class=n>{mm(L, 'jours_feu')}</td><td class=n>{mm(L, 'buches')}</td>"
-                     f"<td class=n>{mm(L, 'reste')}</td><td class=n>{'tous' if all(r['evt_couverts'] == r['evt'] for r in L) else 'non'}</td><td class=n>{mm(L, 'valeur', argent)}</td></tr>"
+                     f"<td class=n>{mm(L, 'reste')}</td><td class=n>{' · '.join(f"{r['evt_couverts']:.0f}/{r['evt']:.0f}" for r in L)}</td><td class=n>{mm(L, 'valeur', argent)}</td></tr>"
                      for k, lib, L in (("a", f"Avant : ancien stock, ancienne règle (≤ {nb(RA['seuil'])} °C, {RA['max']} bûches, surplus au 1er févr.)", anc),
                                        ("b", "Inventaire, ancienne règle", sar),
                                        ("rg", f"<b>Inventaire, règle révisée</b> (≤ {nb(H['regle_seuil_coeur'])} °C, {H['regle_max_coeur']} bûches, surplus au 1er janv.)", rg),
@@ -139,16 +151,20 @@ def main(quand, a_faire=""):
                                        ("lo", f"Sensibilité : stock bas ({sb[0]['stock_initial']:.0f}), règle révisée", sb),
                                        ("hi", f"Sensibilité : stock haut ({sh[0]['stock_initial']:.0f}), règle révisée", sh))) + "</table>"
              "<div class='info'><b>Lecture honnête</b><ul>"
-             "<li><b>Le stock n'est plus la contrainte.</b> Avec ≈ " + str(NB) + " bûches, tous les événements sont couverts dans les trois météos, même dans le scénario bas. "
+             "<li><b>Le stock n'est plus la contrainte.</b> Avec ≈ " + str(NB) + " bûches, la règle fait un feu " + feu_evt + " jour d'événement dans les trois météos, "
+             + ("même dans le scénario bas. " if all(r["jours_evt"] == r["jours_avec_evt"] for r in sb) else "mais pas toujours dans le scénario bas. ")
+             + "Ce qui limite la couverture des fenêtres, c'est le plafond de " + str(H["buches_max_jour"]) + " bûches par jour un matin froid, pas le stock. "
              f"L'ancienne règle, conçue pour {H['stock_ancien']} bûches, laisserait {mm(sar, 'reste')} bûches inutilisées au 31 mars.</li>"
              f"<li><b>Règles 3 et 4 assouplies</b> : seuil des jours cœur relevé de {nb(RA['seuil'])} °C à {nb(H['regle_seuil_coeur'])} °C ; plafond par jour sans événement de {RA['max']} à {H['regle_max_coeur']} bûches "
              "(toujours sous le plafond d'absorption de 0,45 bûche par degré-jour et sous le maximum observé de 15) ; libération du surplus avancée du 1er février au 1er janvier.</li>"
              "<li><b>Règles 1 et 2 révisées le 26 nov.</b> : un jour d'événement est une journée de chauffe complète (au moins " + str(H["regle_plancher_evt"]) + " bûches), "
              "et la réserve passe à " + str(H["regle_buches_evt"]) + " bûches par événement encore attendu (avant : 4-5 bûches par événement et une réserve de 5). "
              "Règles 5 et 6 inchangées : freinage si le stock passe sous le plan, jours témoins.</li>"
-             f"<li><b>Le ciblage compte moins qu'avant.</b> Étaler le même bois chaque jour donnerait une valeur semblable ({mm(qd, 'valeur', argent)}) : dans le modèle, une bûche vaut la même chose chaque jour "
-             "hors événement, et le stock suffit maintenant pour couvrir les événements de toute façon. Le protocole garde son utilité : ne jamais rater un événement (5 fois plus payant), "
-             "et ne pas s'épuiser trop tôt si l'inventaire est surestimé.</li>"
+             f"<li><b>Ce que rapporte le ciblage.</b> Étaler le même bois chaque jour donnerait {mm(qd, 'valeur', argent)}, contre {mm(rg, 'valeur', argent)} avec la règle ; "
+             f"écart règle − étalé : {' / '.join(('+' if b['valeur'] >= a['valeur'] else '') + argent(b['valeur'] - a['valeur'], 0) for a, b in zip(qd, rg))} "
+             "(ordre des météos : 2023-24 / 2024-25 / 2025-26). Le gain vient de la prime d'événement : hors événement, une bûche vaut la même chose chaque jour dans le modèle. "
+             "Un écart négatif veut dire que la règle laisse du bois au 31 mars (il sert l'hiver suivant). Le protocole garde aussi son rôle de garde-fou : "
+             "ne jamais rater un événement, et ne pas s'épuiser trop tôt si l'inventaire est surestimé.</li>"
              "<li><b>Le bois qui reste au 31 mars n'est pas perdu</b> : il sert l'hiver suivant (au même prix de kWh, ou plus cher si les tarifs montent). Brûler plus tôt ou plus tard est presque indifférent ; "
              "l'important est de ne pas manquer de bois les jours d'événement.</li></ul></div>")
     h.append("<h2 id='regles'>La règle de budget (révisée les 22 et 26 nov. 2026)</h2><ol>"
@@ -156,9 +172,12 @@ def main(quand, a_faire=""):
              f"au moins <b>{H['regle_plancher_evt']} bûches</b>, comme un jour de grand froid (règles 3 et 4), plus si les fenêtres en demandent davantage, au plus {H['buches_max_jour']}. "
              f"Un seul feu gardé vivant toute la journée (voir <a href='#moment'>le moment du feu</a>). On peut puiser dans la réserve. "
              f"<span class='petit'>Avant le 26 nov. : 4 à 5 bûches pour la seule fenêtre.</span></li>"
-             f"<li><b>Réserve pour les événements</b> : garder {H['regle_buches_evt']} bûches par événement encore attendu <span class='petit'>(avant le 26 nov. : 5)</span> "
-             f"(≈ {H['evts_attendus']} par hiver, surtout en janvier). En pratique : ≈ {res_j['1er déc.']} bûches au 1er déc., ≈ {res_j['1er janv.']} au 1er janv., "
-             f"≈ {res_j['1er févr.']} au 1er févr., ≈ {res_j['1er mars']} au 1er mars. Avec l'inventaire, c'est moins du quart du stock.</li>"
+             f"<li><b>Réserve pour les événements</b> : garder {H['regle_buches_evt']} bûches par événement encore attendu "
+             f"(≈ {H['evts_attendus']} par hiver, surtout en janvier) <span class='petit'>(avant le 17 déc. : 9 ; avant le 26 nov. : 5)</span>. "
+             f"C'est ce que demande en moyenne une journée complète par événement réel de 2024-26 (≈ {nb(SK['buches_par_evt_hist']['ensemble']['par_evt'], 1)} bûches, "
+             "avec le besoin de fenêtre mesuré). "
+             f"En pratique : ≈ {res_j['1er déc.']} bûches au 1er déc., ≈ {res_j['1er janv.']} au 1er janv., "
+             f"≈ {res_j['1er févr.']} au 1er févr., ≈ {res_j['1er mars']} au 1er mars, soit au plus {pct(res_j['1er déc.'] / NB)} de l'inventaire.</li>"
              f"<li><b>Jour cœur d'un creux froid</b> (prévision : T moyenne ≤ {nb(H['regle_seuil_coeur'])} °C et nettement sous la normale) : feu, jusqu'à <b>{H['regle_max_coeur']} bûches</b> "
              f"(au plus 0,45 bûche par degré-jour), si le stock après le feu reste au-dessus de la réserve. <span class='petit'>Avant le 22 nov. : ≤ {nb(RA['seuil'])} °C et {RA['max']} bûches.</span></li>"
              f"<li><b>À partir du 1er janvier</b> : le surplus au-dessus de la réserve peut aller à tout jour froid (≤ 0 °C), {H['regle_max_coeur']} bûches au plus. "
@@ -195,7 +214,7 @@ def main(quand, a_faire=""):
              f"la fenêtre de 6 h à 10 h est la plus froide de la journée. Analyse : <a href='{gabarit.DEPOT}/issues/10'>issue #10</a>.</li></ul>")
     h.append("<h2 id='appoint'>Un achat d'appoint vaut-il la peine ?</h2>"
              f"<p><b>Non.</b> Une corde de plus (≈ {H['buches_par_corde']} bûches, ≈ {argent(H['prix_corde_remplacement'], 0)}) ajouterait {' / '.join(argent(x, 0) for x in marg_r)} de valeur avec la règle "
-             f"(selon la météo) et au mieux {argent(min(marg), 0)} à {argent(max(marg), 0)} en connaissant tout l'hiver d'avance. Le stock couvre déjà tous les événements ; chaque bûche de plus irait à un jour ordinaire, "
+             f"(selon la météo) et au mieux {argent(min(marg), 0)} à {argent(max(marg), 0)} en connaissant tout l'hiver d'avance. Le stock permet déjà un feu {feu_evt} jour d'événement ; avec une corde de plus, la règle couvrirait {sum(r['evt_couverts'] for r in rgp) - sum(r['evt_couverts'] for r in rg):.0f} fenêtre(s) de plus sur les trois hivers (le plafond de {H['buches_max_jour']} bûches par jour limite la couverture) : presque chaque bûche de plus irait à un jour ordinaire, "
              f"à {argent(V['flex_hors_evt'])} pièce, sous son coût de remplacement (≈ {argent(H['prix_corde_remplacement'] / H['buches_par_corde'])}). "
              "Même dans le scénario bas de l'inventaire, la réserve d'événements n'est pas menacée. À revoir seulement si un recomptage donne moins de ≈ 300 bûches "
              "(par exemple si une partie de la pile est plus creuse que prévu).</p>")
@@ -320,7 +339,7 @@ def main(quand, a_faire=""):
                for hv, col in (("2023-2024", "gris_bleu"), ("2024-2025", "reel"), ("2025-2026", "marc"))]
     ser_stk.append({"nom": "Réserve pour les événements", "valeurs": [s["reserve_evt"] for s in cen], "couleur": "evt", "pointille": True, "points": False})
     g_stk = svg.series(labs, ser_stk, titre_g="bûches", h=260)
-    tb = ["<table><tr><th>Météo</th><th>Événements</th><th>Stratégie</th><th>Jours de feu</th><th>Bûches brûlées</th><th>Restantes au 31 mars</th><th>Événements couverts</th>"
+    tb = ["<table><tr><th>Météo</th><th>Événements</th><th>Stratégie</th><th>Jours de feu</th><th>Bûches brûlées</th><th>Restantes au 31 mars</th><th>Fenêtres couvertes</th>"
           "<th>Valeur hors événement</th><th>Prime d'événement</th><th>Valeur totale</th></tr>"]
     for hv in complets:
         for k, lib in (("regle_stock", "Règle de budget"), ("optimal_stock", "Optimum a posteriori"), ("quotidien_stock", "Même bois étalé chaque jour"),
@@ -337,14 +356,16 @@ def main(quand, a_faire=""):
          "règle de budget appliquée jour après jour, sans connaître la suite de l'hiver (sauf l'avis de la veille).</div>",
          "<div class='cartes'>", carte(nb(r_c["jours_feu"]), "jours de feu", "neutre", sous=f"dont {sum(1 for s in cen if s['evenements'] and s['buches'])} jours d'événement"),
          carte(f"{nb(r_c['buches'])}/{NB}", "bûches utilisées", "neutre", sous=f"{nb(evb)} pour les événements ; reste {nb(r_c['reste'])}"),
-         carte(f"{nb(r_c['evt_couverts'])}/{nb(r_c['evt'])}", "événements couverts", "ok"),
+         carte(f"{nb(r_c['evt_couverts'])}/{nb(r_c['evt'])}", "fenêtres d'événement couvertes", "ok" if r_c["evt_couverts"] == r_c["evt"] else "prov",
+               sous=f"≥ 95 % du besoin ; feu {nb(r_c['jours_evt'])} jours d'événement sur {nb(r_c['jours_avec_evt'])}"),
          carte(argent(r_c["valeur"], 0), "valeur évitée, taxes incl.", "ok", sous=f"{argent(r_c['base'], 0)} + prime {argent(r_c['prime'], 0)}"),
          carte(pct(r_c["prime"] / r_c["valeur"]), "de la valeur vient des événements", "neutre", sous=f"avec {pct(evb / max(1, r_c['buches']))} des bûches"),
          "</div><h2>La saison simulée</h2><p class='petit'>Barres rouges : jours d'événement. Cliquer une barre ouvre la journée.</p>", g_sim,
          "<h2>Stock restant (les 3 météos) et réserve pour les événements</h2>", g_stk,
          "<h2>Sur les trois météos</h2>", "".join(tb),
          "<p class='petit'>« Optimum a posteriori » = meilleur placement possible en connaissant tout l'hiver d'avance (borne haute). "
-         "« Étalé chaque jour » = mêmes bûches réparties selon les degrés-jours, sans viser les fenêtres (4 h sur 24 de leur chaleur tombe dans une fenêtre). "
+         "« Étalé chaque jour » = mêmes bûches réparties selon les degrés-jours, sans viser les fenêtres ; un jour d'événement, la même part de leur chaleur que pour la règle "
+         "tombe dans la fenêtre. Fenêtre couverte = au moins 95 % de son besoin de chauffage (kWh horaires mesurés, voir la page Méthode). "
          "Les bûches non brûlées au 31 mars restent pour l'hiver suivant.</p>"]
     plan_parts = ["".join(h)]
 
@@ -520,7 +541,7 @@ def page_inventaire(quand, P):
          "".join(f"<tr{' class=tot' if d == 6.7 else ''}><td>{lib}</td><td>{f2(I['surface'])} × {nb(d, 2)}</td><td class=n>{b}</td><td class=n>{nb(b / p['buches_par_corde'], 1)}</td></tr>" for lib, d, b in sens) +
          f"<tr><td>±15 % autour du central</td><td>{I['buches']} × 0,85 / × 1,15</td><td class=n>{I['moins15']} à {I['plus15']}</td><td class=n>{nb(I['moins15'] / 232, 1)} à {nb(I['plus15'] / 232, 1)}</td></tr></table>"
          f"<p><b>Retenu pour le protocole</b> : central <b>{I['buches']}</b>, fourchette <b>{p['fourchette_retenue'][0]} à {p['fourchette_retenue'][1]}</b> (densité de 6,7 à 7,25 bûches/pi² : de l'étalonnage de Marc à celle qui correspond aux 232 bûches/corde du projet), "
-         f"seule la densité reste incertaine. La simulation teste aussi {I['buches_bas']} et {I['buches_haut']} : tous les événements restent couverts (<a href='protocole.html#revision'>détail</a>).</p>",
+         f"seule la densité reste incertaine. La simulation teste aussi {I['buches_bas']} et {I['buches_haut']} : le stock n'y change presque rien à la couverture des événements (<a href='protocole.html#revision'>détail</a>).</p>",
          "<h2>Limites</h2><ul>"
          "<li><b>Profondeur</b> : une seule rangée de bûches de 16 po, <b>confirmée par Marc</b>.</li>"
          "<li><b>Densité</b> : un seul échantillon (la corde d'étalonnage au milieu du rectangle) ; elle varie avec le diamètre des bûches et le soin de l'empilage d'un bout à l'autre de la pile.</li>"
