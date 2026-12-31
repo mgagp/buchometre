@@ -37,3 +37,4 @@ date,recommandation,buches,moment,raison,regle,source_meteo,t_prevue,evenement,s
 2026-12-28,pas de feu,0,,"1,5 °C prévus, au-dessus du seuil de −5 °C",,Environnement Canada,1.5,,876,214,2026-12-28T05:46-05:00
 2026-12-29,pas de feu,0,,"−1 °C prévus, au-dessus du seuil de −5 °C",,Environnement Canada,-1.0,,876,214,2026-12-29T05:46-05:00
 2026-12-30,pas de feu,0,,"jour cœur d'un creux froid, mais −4,5 °C reste au-dessus du seuil de −5 °C",,Environnement Canada,-4.5,,876,214,2026-12-30T05:46-05:00
+2026-12-31,feu,11,"un seul feu gardé vivant : allumer vers 6 h (journée complète : creux du petit matin, puis froid du soir), ≈ 4 bûches à l'allumage, puis 1 à 2 bûches à chaque recharge, ≈ toutes les 2 h (laisser descendre aux braises ardentes) ; dernière charge vers 18 h (≈ 11 bûches en tout), puis laisser baisser pour la nuit","jour cœur d'un creux froid : −7 °C prévus, sous le seuil de −5 °C (jusqu'à 11 bûches)",3,Environnement Canada,-7.0,,876,214,2026-12-31T05:46-05:00
