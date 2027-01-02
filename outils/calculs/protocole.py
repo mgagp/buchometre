@@ -412,13 +412,13 @@ def analyser(ecrire=True):
             sc = (r.get("stock_compte") or "").strip()
             pts.append({"date": d.isoformat(), "t": t, "dj": djv, "kwh": kwh, "buches": b, "qualite": bl.get("qualite", ""),
                         "evt": evh or evo > 0 or float(bl.get("kwh_haut") or 0) > 0})
-            saisie.append({"date": d.isoformat(), "buches": b, "stock_compte": sc, "kwh": kwh, "evenement_hq_saisi": int(evh), "evenements_hq_donnees": evo,
+            saisie.append({"date": d.isoformat(), "buches": b, "allumage": (r.get("allumage") or "").strip(), "stock_compte": sc, "kwh": kwh, "evenement_hq_saisi": int(evh), "evenements_hq_donnees": evo,
                            "jour_temoin": int((r.get("jour_temoin") or "").strip().lower() in ("oui", "o", "1", "x", "yes")),
                            "remarque": r.get("remarque", ""), "t_moy": t, "dj18": round(djv, 1) if djv is not None else "",
                            "kwh_evites_modele": round(kb * b, 1), "valeur_base": round(kb * b * F["p2_hiver"] * tx, 2)})
     else:
         with open(p, "w", newline="", encoding="utf-8") as fo:
-            csv.writer(fo).writerow(["date", "buches", "kwh", "evenement_hq", "jour_temoin", "stock_compte", "remarque"])
+            csv.writer(fo).writerow(["date", "buches", "allumage", "kwh", "evenement_hq", "jour_temoin", "stock_compte", "remarque"])
     ref = EF.reference(pts, H, c0, cdj)
     eff = EF.efficacite(pts, ref, kb)
     for r, j in zip(saisie, pts):
@@ -464,7 +464,7 @@ def analyser(ecrire=True):
             w = csv.DictWriter(fo, list(sims_stock[0].keys())); w.writeheader(); w.writerows(sims_stock)
         with open(D("protocole_simulation.csv"), "w", newline="", encoding="utf-8") as fo:
             w = csv.DictWriter(fo, list(sims[0].keys())); w.writeheader(); w.writerows(sims)
-        cols = ["date", "buches", "stock_compte", "stock_restant", "kwh", "evenement_hq_saisi", "evenements_hq_donnees", "jour_temoin", "remarque", "t_moy", "dj18",
+        cols = ["date", "buches", "allumage", "stock_compte", "stock_restant", "kwh", "evenement_hq_saisi", "evenements_hq_donnees", "jour_temoin", "remarque", "t_moy", "dj18",
                 "kwh_attendu_modele", "kwh_sans_feu_modele", "kwh_evites_modele", "valeur_base", "ecart_kwh", "ref_extrapolee"]
         with open(D(SAISON["saisie_enrichie"]), "w", newline="", encoding="utf-8") as fo:
             w = csv.DictWriter(fo, cols); w.writeheader(); w.writerows(saisie)

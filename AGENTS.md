@@ -90,7 +90,7 @@ normale des kWh. Format d'origine : ISO-8859-1, séparateur `;`, décimales avec
   `kwh_min_h` = plus petite heure, charge de base ; `t_*` = température d'HQ dans la fenêtre ; `qualite` = codes de relève).
 - **Convention : un export fourni seul = 0 bûche** pour ces jours. Les bûches viennent seulement des messages de Marc
   (« hier 8 bûches »). Les jours absents de la saisie sont ajoutés : `buches=0`, `kwh` = total de l'export,
-  `evenement_hq` = oui si « kWh Haut » > 0, sinon non, `jour_temoin=non`, remarque « export horaire HQ ».
+  `evenement_hq` = oui si « kWh Haut » > 0, sinon non, `jour_temoin=non`, `allumage` vide, remarque « export horaire HQ ». L'import ne remplace jamais une heure d'allumage déjà saisie.
 - **Chevauchements** : un jour déjà saisi n'est jamais modifié. Ses kWh sont comparés à l'export (tolérance 0,05 kWh,
   l'arrondi) ainsi que l'événement ; un écart est rapporté pour validation par Marc, puis corrigé à la main s'il le confirme.
   Seul un kWh vide est complété. Deux exports qui se recouvrent et diffèrent : le jour est écarté et signalé.
@@ -115,16 +115,23 @@ normale des kWh. Format d'origine : ISO-8859-1, séparateur `;`, décimales avec
 ## Ajouter une saisie
 Une ligne par jour dans `data/saisie_2026-2027.csv`, même sans feu, UTF-8, virgules :
 
-    date,buches,kwh,evenement_hq,jour_temoin,stock_compte,remarque
-    2026-12-08,5,61,oui,non,,feu allumé 5 h 30 pour l'événement du matin
-    2026-12-01,0,72,non,non,330,tas recompté
+    date,buches,allumage,kwh,evenement_hq,jour_temoin,stock_compte,remarque
+    2026-12-08,5,05:30,61,oui,non,,pour l'événement du matin
+    2026-12-01,0,,72,non,non,330,tas recompté
 
-- `date` AAAA-MM-JJ ; `buches` nombre ; `kwh` consommation du jour (normalement remplie par l'import horaire), **peut rester vide**
+- `date` AAAA-MM-JJ ; `buches` nombre ; `allumage` heure d'allumage du feu, HH:MM sur 24 h, facultative (vide si inconnue ou sans feu) ; `kwh` consommation du jour (normalement remplie par l'import horaire), **peut rester vide**
   et être complété plus tard (mettre à jour la ligne, ne pas la dupliquer) ; `evenement_hq` oui/non ;
   `jour_temoin` oui si jour froid volontairement sans feu ; `stock_compte` facultatif (recomptage réel) ; `remarque` libre.
+- Heure d'allumage ([décision du 2027-01-02](docs/boussole/decisions/2027-01-02-heure-allumage.md)) : quand la routine du matin
+  demande de saisir un jour de feu, elle demande aussi l'heure d'allumage avec les bûches, en gardant son format bref.
+  Marc donne l'heure approximative avec les bûches (« hier 8 bûches, allumé vers 10 h » → `10:00`), surtout les jours
+  d'événement de pointe Flex D. S'il ne la donne pas, laisser `allumage` vide : ne pas la déduire des kWh.
+- Analyse horaire : un feu allumé après 7 h est classé à part pour la couverture de 6–10 h (il ne mesure pas un feu de 6 h) ;
+  le jour reste valide pour les fenêtres qui commencent après l'allumage. Un feu allumé après 16 h est de même écarté de 16–20 h.
+  Une heure inconnue est comptée comme avant. La recommandation quotidienne n'utilise pas encore cette colonne.
 - Une valeur inconnue reste vide : ne jamais inventer un chiffre. Les jours sans ligne sont signalés à partir du 1er déc.
 - `preparer_donnees.py` valide la saisie d'abord : une **erreur** (date illisible ou en double, date future, nombre
-  invalide, oui/non invalide) arrête tout et bloque la publication ; une valeur inhabituelle est seulement signalée.
+  invalide, heure d'allumage illisible, oui/non invalide) arrête tout et bloque la publication ; une valeur inhabituelle (dont une heure d'allumage avec 0 bûche) est seulement signalée.
 
 ## Régénérer, vérifier, publier
     python outils/preparer_donnees.py --maj   # --maj : météo, prévision, événements HQ (facultatif)
@@ -136,7 +143,7 @@ Une ligne par jour dans `data/saisie_2026-2027.csv`, même sans feu, UTF-8, virg
 
 ## Changer de saison (ex. 2027-2028)
 Ajouter une entrée `type: suivi` dans `data/saisons.json` (dates, `debut_suivi`, `flex_d`, fichiers), créer
-`data/saisie_2027-2028.csv` (en-tête seulement), mettre `courante` à `2027-2028`. La saison précédente apparaît dans
+`data/saisie_2027-2028.csv` (en-tête seulement, mêmes colonnes que dans « Ajouter une saisie »), mettre `courante` à `2027-2028`. La saison précédente apparaît dans
 Archives avec son tableau de bord figé. À revoir à ce moment : inventaire de départ et paramètres du protocole
 (`outils/calculs/protocole.py`, encore propre à 2026-27).
 

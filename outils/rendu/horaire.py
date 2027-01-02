@@ -82,6 +82,8 @@ def lignes_evenements(hz):
         for f in ev["fenetres"]:
             att = f" ; sans feu ≈ {nb(f['attendu'], 1)}" if f["attendu"] is not None else ""
             cov = f" (couverture {_pc(f['couverture'])})" if f["couverture"] is not None and ev["buches"] > 0 else ""
+            if f.get("allumage_tardif"):
+                cov = f" (feu allumé à {E(f['allumage_tardif'])} : fenêtre écartée de la calibration)"
             li.append(f"<li><b>{dfr(ev['date'], jour=True)}</b>, {LIB_BLOCS[f['bloc']]} : {nb(f['reel'], 1)} kWh{att}{cov}</li>")
     return "<ul class='liste-evt'>" + "".join(li) + "</ul><p class='petit'>kWh réels pendant la fenêtre (export horaire HQ).</p>"
 
@@ -96,7 +98,7 @@ def section_calibration(hz, H):
             return "en attente"
         return f"{nb(f['rapport_med'], 2)} (de {nb(f['rapport_min'], 2)} à {nb(f['rapport_max'], 2)}, {f['n']} j)"
     covs = [x["couverture"] for x in hz["couverture_feu"] if x["couverture"] is not None]
-    ev_feu = [f["couverture"] for ev in hz["evenements"] if ev["buches"] > 0 for f in ev["fenetres"] if f["couverture"] is not None]
+    ev_feu = [f["couverture"] for ev in hz["evenements"] if ev["buches"] > 0 for f in ev["fenetres"] if f["couverture"] is not None and not f.get("allumage_tardif")]
     if len(ev_feu) >= hz["min_evt"]:
         st_evt = f"mesurée : médiane {_pc(sorted(ev_feu)[len(ev_feu) // 2])} ({len(ev_feu)} fenêtres)"
     elif ev_feu:
@@ -121,9 +123,16 @@ def section_calibration(hz, H):
         ("Couverture de la fenêtre par le feu, jour d'événement", f"calculée : part de la chaleur du feu dans la fenêtre ({_pc(H['part_buche_dans_fenetre_matin'])} le matin, "
          f"{_pc(H['part_buche_dans_fenetre'])} le soir) contre le besoin ; un matin froid n'est pas entièrement couvert au plafond de {H['buches_max_jour']} bûches",
          st_evt, f"remplace le calcul dès {hz['min_evt']} fenêtres"),
-        ("Couverture de la fenêtre, tous les jours de feu", "—", f"médiane {_pc(sorted(covs)[len(covs) // 2])} ({len(covs)} fenêtres)" if covs else "en attente du premier feu",
+        ("Couverture de la fenêtre, tous les jours de feu", "—", f"médiane {_pc(sorted(covs)[len(covs) // 2])} ({len(covs)} fenêtres)" if covs else
+         ("aucune fenêtre mesurable" if hz.get("couverture_tardive") else "en attente du premier feu"),
          "même mesure hors événement"),
     ]
+    tardives = hz.get("couverture_tardive", [])
+    if tardives:
+        detail = " ; ".join(f"{dfr(x['date'])}, {LIB_BLOCS[x['bloc']]} (allumé à {x['allumage_tardif']})"
+                            + (f" : {_pc(x['couverture'])}" if x["couverture"] is not None else "") for x in tardives)
+        rows.append(("Couverture des fenêtres avec allumage tardif, à part", "—", detail,
+                     "écartée des deux mesures de couverture ci-dessus ; les fenêtres suivantes du même jour restent comptées"))
     return ("<h2 id='calibration'>Calibration par les kWh horaires</h2><table><tr><th>Paramètre</th><th>Hypothèse du modèle</th><th>Mesuré</th><th>Note</th></tr>" +
             "".join(f"<tr><td>{E(a)}</td><td>{E(b)}</td><td>{E(c)}</td><td>{E(d)}</td></tr>" for a, b, c, d in rows) + "</table>"
             "<p class='petit'>Couverture = (attendu sans feu − réel) / (attendu sans feu − charge de base × 4 h), dans la fenêtre. "

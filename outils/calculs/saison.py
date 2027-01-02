@@ -87,7 +87,7 @@ def etat(saison, aujourd_hui=None):
     sai = {}
     for r in _lire(saison["saisie_enrichie"]):
         d = dt.date.fromisoformat(r["date"])
-        sai[d] = {"date": r["date"], "buches": _f(r["buches"]) or 0, "kwh": _f(r["kwh"]), "stock": _f(r["stock_restant"]),
+        sai[d] = {"date": r["date"], "buches": _f(r["buches"]) or 0, "allumage": (r.get("allumage") or "").strip(), "kwh": _f(r["kwh"]), "stock": _f(r["stock_restant"]),
                   "compte": bool(r["stock_compte"]), "evt_saisi": r["evenement_hq_saisi"] == "1", "temoin": r["jour_temoin"] == "1",
                   "remarque": r["remarque"], "t": _f(r["t_moy"]), "attendu": _f(r["kwh_attendu_modele"]), "ecart": _f(r["ecart_kwh"]),
                   "extrapole": r.get("ref_extrapolee") == "1",
@@ -257,7 +257,7 @@ def etat(saison, aujourd_hui=None):
                 conc = None
                 if h and s and h["recommandation"] in ("feu", "pas de feu"):
                     conc = (h["recommandation"] == "feu") == (fait > 0)
-                historique.append({"date": d, "reco": h, "fait": fait, "kwh": s["kwh"] if s else None, "suivi": conc})
+                historique.append({"date": d, "reco": h, "fait": fait, "allumage": s["allumage"] if s else "", "kwh": s["kwh"] if s else None, "suivi": conc})
             d += J
 
     # ---- calendrier ----

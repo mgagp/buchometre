@@ -3,12 +3,20 @@
 Erreurs : la publication est bloquée (le site reste à la version précédente).
 Avertissements : affichés dans le Journal, la publication continue.
 """
-import csv, os, datetime as dt
+import csv, os, re, datetime as dt
 from chemins import DATA
 from calculs.saisons import courante, aujourdhui
 
-COLS = ["date", "buches", "kwh", "evenement_hq", "jour_temoin", "stock_compte", "remarque"]
+COLS = ["date", "buches", "allumage", "kwh", "evenement_hq", "jour_temoin", "stock_compte", "remarque"]
 OUINON = ("", "oui", "non", "o", "n", "1", "0", "x")
+
+
+def bv_valide(b):
+    """Nombre de bûches, ou None si illisible (déjà signalé comme erreur)."""
+    try:
+        return float(b) if b else 0.0
+    except ValueError:
+        return None
 
 
 def valider(aujourd_hui=None):
@@ -49,6 +57,12 @@ def valider(aujourd_hui=None):
                     avert.append(f"{ou} : {b} bûches, inhabituel (maximum observé : 15)")
             except ValueError:
                 erreurs.append(f"{ou} : bûches « {b} » n'est pas un nombre")
+            al = (l.get("allumage") or "").strip()
+            if al:
+                if not re.fullmatch(r"([01][0-9]|2[0-3]):[0-5][0-9]", al):
+                    erreurs.append(f"{ou} : allumage « {al} » illisible (format HH:MM, de 00:00 à 23:59)")
+                if bv_valide(b) == 0:
+                    avert.append(f"{ou} : allumage à {al} avec 0 bûche")
             k = (l["kwh"] or "").strip()
             if k:
                 try:

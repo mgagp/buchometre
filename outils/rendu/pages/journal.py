@@ -3,7 +3,7 @@ import html, datetime as dt
 from rendu import graphes as svg
 from rendu.gabarit import page
 from rendu.composants import carte, calendrier_saison, legende_calendrier, nb, argent, dfr
-from rendu.pages.saison import graphe_stock, tableau_historique
+from rendu.pages.saison import graphe_stock, tableau_historique, temps_allumage
 from calculs.saison import fichier_reco
 from calculs import valider_saisie
 from rendu import horaire as rh
@@ -32,7 +32,7 @@ def rendre(e, quand):
     if e["manquants"]:
         h.append("<p class='alerte'>À saisir : " + ", ".join(dfr(d, jour=True) for d in e["manquants"]) + ".</p>")
     h.append("<h2 id='calendrier'>Calendrier</h2>" + calendrier_saison(e["calendrier"], dt.date.fromisoformat(sa["debut"]), dt.date.fromisoformat(sa["fin"]), e["aujourd_hui"]) + legende_calendrier())
-    th = tableau_historique(e)
+    th = tableau_historique(e, allumage=True)
     h.append("<h2 id='historique'>Recommandé, puis utilisé</h2>" + (th + "<p class='petit'>Recommandé : la recommandation publiée ce matin-là, conservée dans "
              f"<a href='data/{E(fichier_reco(sa))}'>data/{E(fichier_reco(sa))}</a> (un commit automatique par jour). Utilisé : bûches saisies. "
              "« Suivi » : feu recommandé et allumé, ou pas de feu recommandé et aucun feu.</p>" if th else
@@ -49,7 +49,7 @@ def rendre(e, quand):
     h.append("<h2 id='jours'>Toutes les journées saisies</h2>")
     if S:
         h.append("<table><tr><th>Date</th><th>Bûches</th><th>Stock restant</th><th>kWh</th><th>Événement</th><th>Témoin</th><th>T moy.</th><th>kWh attendus</th><th>Écart</th><th>Valeur</th><th>Fenêtres 6–10 / 16–20 h (kWh)</th><th>Remarque</th></tr>" +
-                 "".join(f"<tr><td>{dfr(s['date'], jour=True)}</td><td class=n>{nb(s['buches'])}</td><td class=n>{nb(s['stock'])}{' (compté)' if s['compte'] else ''}</td>"
+                 "".join(f"<tr><td>{dfr(s['date'], jour=True)}</td><td class=n>{nb(s['buches'])}{temps_allumage(s.get('allumage'))}</td><td class=n>{nb(s['stock'])}{' (compté)' if s['compte'] else ''}</td>"
                          f"<td class=n>{nb(s['kwh']) if s['kwh'] is not None else 'en attente'}</td><td>{'oui' if s['evt_saisi'] else ''}</td><td>{'témoin' if s['temoin'] else ''}</td>"
                          f"<td class=n>{nb(s['t'], 1)}</td><td class=n>{nb(s['attendu'])}{' *' if s['extrapole'] else ''}</td><td class=n>{nb(s['ecart'])}</td><td class=n>{argent(s['valeur'])}</td><td class=n>{fen.get(s['date'], '')}</td><td>{E(s['remarque'])}</td></tr>"
                          for s in reversed(S)) + "</table>"
@@ -80,13 +80,14 @@ def rendre(e, quand):
     h.append("<h2 id='saisir'>Comment saisir</h2><ol>"
              "<li><b>Source normale des kWh</b> : l'export CSV horaire de l'Espace client Hydro-Québec (bouton Télécharger, affichage par heure). "
              "Un export envoyé seul veut dire <b>0 bûche</b> pour ces jours ; les bûches viennent seulement des messages (« hier 8 bûches »). "
+             "Avec les bûches, indiquer l'heure approximative d'allumage (« hier 8 bûches, allumé vers 10 h »), surtout les jours d'événement Flex D. "
              "L'import ajoute les jours manquants, écrit les 5 blocs par jour, compare les jours déjà saisis (tolérance 0,05 kWh) et signale les écarts "
              "sans les corriger ; les jours incomplets sont écartés. Puis régénération, vérification et <b>un commit par saisie</b>.</li>"
              "<li><b>Sans export</b> : écrire « hier 8 bûches, 62 kWh », ou plusieurs jours d'un coup (« le 20 : 6 bûches, 71 kWh ; le 21 : 0, 65 »).</li>"
-             f"<li><b>À la main</b> : <code>data/{E(sa['saisie'])}</code>, une ligne par jour, même sans feu. Colonnes : <code>date</code> (AAAA-MM-JJ) · <code>buches</code> · "
+             f"<li><b>À la main</b> : <code>data/{E(sa['saisie'])}</code>, une ligne par jour, même sans feu. Colonnes : <code>date</code> (AAAA-MM-JJ) · <code>buches</code> · <code>allumage</code> (facultatif : heure d'allumage HH:MM sur 24 h ; vide si inconnue ou sans feu) · "
              "<code>kwh</code> (Espace client Hydro-Québec ; peut rester vide et être complété plus tard) · <code>evenement_hq</code> (oui/non) · "
              "<code>jour_temoin</code> (oui si jour froid volontairement sans feu) · <code>stock_compte</code> (facultatif : recomptage réel de la pile) · <code>remarque</code>.</li>"
-             "<li>Exemples : <code>2026-12-08,5,61,oui,non,,feu allumé 5 h 30 pour l'événement du matin</code> · <code>2026-12-01,0,72,non,non,330,tas recompté</code></li>"
+             "<li>Exemples : <code>2026-12-08,5,05:30,61,oui,non,,pour l'événement du matin</code> · <code>2026-12-01,0,,72,non,non,330,tas recompté</code></li>"
              "<li>Vérifier et publier : <code>python outils/preparer_donnees.py</code> (valide la saisie : une erreur bloque) puis <code>python outils/generer_site.py</code>, "
              "<code>git commit</code>, <code>git push</code>.</li>"
              "<li>Une valeur inconnue reste vide : on n'invente jamais un chiffre. Les jours sans ligne apparaissent en ✕ à partir du "

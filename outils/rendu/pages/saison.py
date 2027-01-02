@@ -255,7 +255,16 @@ def _reco_court(h):
     return h["recommandation"]
 
 
-def tableau_historique(e, n=None):
+def temps_allumage(a):
+    """Heure d'allumage saisie, à côté des bûches ; rien si inconnue ou sans feu."""
+    if not a:
+        return ""
+    h, _, m = a.partition(":")
+    t = f"{int(h)} h" + (f" {m}" if m and m != "00" else "") if h.isdigit() else a
+    return f"<br><span class='petit'>allumé à {E(t)}</span>"
+
+
+def tableau_historique(e, n=None, allumage=False):
     H = e["historique"][::-1]
     if n:
         H = H[:n]
@@ -265,6 +274,8 @@ def tableau_historique(e, n=None):
     for x in H:
         suivi = {True: "<span class='b-ok badge'>suivi</span>", False: "<span class='b-prov badge'>écart</span>", None: ""}[x["suivi"]]
         fait = nb(x["fait"]) if x["fait"] is not None else ("en cours" if x["date"] >= e["aujourd_hui"] else "à saisir")
+        if allumage:
+            fait += temps_allumage(x.get("allumage"))
         lignes.append(f"<tr><td>{dfr(x['date'], jour=True)}</td><td>{E(_reco_court(x['reco']))}</td><td class=n>{fait}</td>"
                       f"<td class=n>{nb(x['kwh']) if x['kwh'] is not None else ''}</td><td>{suivi}</td></tr>")
     return ("<table class='compact'><tr><th>Jour</th><th>Recommandé</th><th>Bûches utilisées</th><th>kWh</th><th></th></tr>" + "".join(lignes) + "</table>")

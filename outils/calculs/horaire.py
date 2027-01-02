@@ -205,6 +205,18 @@ def _mco(xs, ys):
     return my - b * mx, b
 
 
+def allumage_tardif(buches, allumage, k):
+    """Vrai si le feu a commencé trop tard pour mesurer la couverture de la fenêtre k.
+    Matin (6–10 h) : allumé après 7 h (le plan allume à 6 h). Autre fenêtre : allumé après le début de la fenêtre.
+    Heure inconnue : comportement antérieur, la fenêtre reste comptée."""
+    if buches <= 0 or not allumage:
+        return False
+    if k == "6_10":
+        return allumage > "07:00"
+    debut = next(lo for b, lo, _ in BLOCS if b == k)
+    return allumage > f"{debut:02d}:00"
+
+
 def _plage_bloc(plage):
     return "6_10" if int(plage[:2]) < 12 else "16_20"
 
@@ -213,7 +225,7 @@ def etat(saison, evenements=None):
     """Indicateurs horaires d'une saison. evenements : {date: [plages « HH:MM-HH:MM »]} (données ouvertes HQ)."""
     B = lire_blocs_fichier(fichier_blocs(saison["id"], saison))
     vide = {"n": 0, "jours": [], "tranches": [], "profils": [], "fenetres": {}, "base": None, "evenements": [],
-            "couverture_feu": [], "fichier": fichier_blocs(saison["id"], saison), "cible": CIBLE_TRANCHE, "min_evt": MIN_EVT_MESURE,
+            "couverture_feu": [], "couverture_tardive": [], "fichier": fichier_blocs(saison["id"], saison), "cible": CIBLE_TRANCHE, "min_evt": MIN_EVT_MESURE,
             "n_ecartes_qualite": 0, "ecartes_qualite": []}
     if not B:
         return vide
@@ -232,7 +244,7 @@ def etat(saison, evenements=None):
         buches = _f(e.get("buches")) or 0
         plages = evenements.get(d, [])
         evt = bool(plages) or e.get("evenement_hq_saisi") == "1" or (_f(b.get("kwh_haut")) or 0) > 0
-        jours.append({"date": d, "t": float(e["t_moy"]), "dj": _f(e.get("dj18")) or 0, "buches": buches, "evt": evt, "plages": plages,
+        jours.append({"date": d, "t": float(e["t_moy"]), "dj": _f(e.get("dj18")) or 0, "buches": buches, "allumage": (e.get("allumage") or "").strip(), "evt": evt, "plages": plages,
                       "kwh": float(b["kwh"]), "blocs": {k: float(b[f"kwh_{k}"]) for k, _, _ in BLOCS},
                       "haut": _f(b.get("kwh_haut")) or 0, "min_h": _f(b.get("kwh_min_h")), "qualite": b.get("qualite", "")})
     # garde-fou (issue #14) : un jour dont la relève n'est pas « R » (réelle) reste dans les blocs et la saisie,
@@ -268,6 +280,12 @@ def etat(saison, evenements=None):
     base = statistics.median(j["min_h"] for j in sans if j["min_h"] is not None) if sans else None
 
     def mesure(j, k):
+        f = _mesure(j, k)
+        if allumage_tardif(j["buches"], j["allumage"], k):
+            f["allumage_tardif"] = j["allumage"]
+        return f
+
+    def _mesure(j, k):
         m = fen[k]["modele"]
         reel = j["blocs"][k]
         if not m:
@@ -282,7 +300,9 @@ def etat(saison, evenements=None):
             continue
         ks = sorted({_plage_bloc(p) for p in j["plages"]}) or (["16_20"] if j["haut"] > 0 else [])
         evts.append({"date": j["date"], "buches": j["buches"], "haut": j["haut"], "fenetres": [mesure(j, k) for k in ks]})
-    cov_feu = [dict(mesure(j, k), date=j["date"]) for j in jours_analyse if j["buches"] > 0 for k in FENETRES]
+    mesures = [dict(mesure(j, k), date=j["date"]) for j in jours_analyse if j["buches"] > 0 for k in FENETRES]
+    cov_feu = [x for x in mesures if not x.get("allumage_tardif")]
+    cov_tardive = [x for x in mesures if x.get("allumage_tardif")]
     return dict(vide, n=len(B), premier=min(B), dernier=max(B), jours=jours, tranches=tr, profils=profils, fenetres=fen,
-                base=base, evenements=evts, couverture_feu=cov_feu, n_sans_feu=len(sans),
+                base=base, evenements=evts, couverture_feu=cov_feu, couverture_tardive=cov_tardive, n_sans_feu=len(sans),
                 n_ecartes_qualite=len(ecartes_qualite), ecartes_qualite=ecartes_qualite)

@@ -9,7 +9,7 @@ dans le dépôt. Il écrit seulement :
   - data/kwh_blocs_AAAA-AAAA.csv : 5 blocs par jour (0–6, 6–10, 10–16, 16–20, 20–24 h), sans numéro de contrat ;
   - data/saisie_AAAA-AAAA.csv (saison courante) : une ligne par jour manquant, avec 0 bûche (convention : un export
     fourni seul = aucune bûche ; les bûches viennent des messages de Marc), evenement_hq = oui si « kWh Haut » > 0.
-Jours déjà saisis : les kWh sont comparés (tolérance 0,05 kWh). Un écart est rapporté pour validation, jamais
+Les jours ajoutés ont allumage vide (heure d'allumage inconnue). Jours déjà saisis (l'heure d'allumage est conservée) : les kWh sont comparés (tolérance 0,05 kWh). Un écart est rapporté pour validation, jamais
 corrigé. Un kWh vide est complété. Les jours incomplets (moins d'heures que prévu, 23 ou 25 h aux changements
 d'heure) sont écartés et signalés. Ensuite : preparer_donnees.py, generer_site.py, verifier_site.py, commit, push.
 """
@@ -93,7 +93,7 @@ def main(args):
             R["hors_saison"].append(d); continue
         ds = d.isoformat(); evt = "oui" if b["kwh_haut"] > 0 else "non"
         if ds not in corps:
-            corps[ds] = texte(ent, {"date": ds, "buches": "0", "kwh": fmt_kwh(b["kwh"]), "evenement_hq": evt, "jour_temoin": "non",
+            corps[ds] = texte(ent, {"date": ds, "buches": "0", "allumage": "", "kwh": fmt_kwh(b["kwh"]), "evenement_hq": evt, "jour_temoin": "non",
                                     "stock_compte": "", "remarque": REMARQUE})
             R["ajoutes"].append((d, b["kwh"], evt)); modif = True; continue
         c = champs(ent, corps[ds]); k = H._num(c.get("kwh", ""))
