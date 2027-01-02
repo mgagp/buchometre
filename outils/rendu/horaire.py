@@ -14,8 +14,8 @@ def _pc(x):
 
 
 def fenetres_par_jour(hz):
-    """{date: « 6–10 h / 16–20 h » en kWh} pour le tableau du Journal."""
-    return {j["date"]: f"{nb(j['blocs']['6_10'], 1)} / {nb(j['blocs']['16_20'], 1)}" for j in hz["jours"]}
+    """{date AAAA-MM-JJ (texte): « 6–10 h / 16–20 h » en kWh} pour le tableau du Journal."""
+    return {str(j["date"]): f"{nb(j['blocs']['6_10'], 1)} / {nb(j['blocs']['16_20'], 1)}" for j in hz["jours"]}
 
 
 def graphe_profils(hz, w=640, h=280):

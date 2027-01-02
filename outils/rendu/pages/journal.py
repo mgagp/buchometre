@@ -51,7 +51,7 @@ def rendre(e, quand):
         h.append("<table><tr><th>Date</th><th>Bûches</th><th>Stock restant</th><th>kWh</th><th>Événement</th><th>Témoin</th><th>T moy.</th><th>kWh attendus</th><th>Écart</th><th>Valeur</th><th>Fenêtres 6–10 / 16–20 h (kWh)</th><th>Remarque</th></tr>" +
                  "".join(f"<tr><td>{dfr(s['date'], jour=True)}</td><td class=n>{nb(s['buches'])}{temps_allumage(s.get('allumage'))}</td><td class=n>{nb(s['stock'])}{' (compté)' if s['compte'] else ''}</td>"
                          f"<td class=n>{nb(s['kwh']) if s['kwh'] is not None else 'en attente'}</td><td>{'oui' if s['evt_saisi'] else ''}</td><td>{'témoin' if s['temoin'] else ''}</td>"
-                         f"<td class=n>{nb(s['t'], 1)}</td><td class=n>{nb(s['attendu'])}{' *' if s['extrapole'] else ''}</td><td class=n>{nb(s['ecart'])}</td><td class=n>{argent(s['valeur'])}</td><td class=n>{fen.get(s['date'], '')}</td><td>{E(s['remarque'])}</td></tr>"
+                         f"<td class=n>{nb(s['t'], 1)}</td><td class=n>{nb(s['attendu'])}{' *' if s['extrapole'] else ''}</td><td class=n>{nb(s['ecart'])}</td><td class=n>{argent(s['valeur'])}</td><td class=n>{fen.get(str(s['date']), '')}</td><td>{E(s['remarque'])}</td></tr>"
                          for s in reversed(S)) + "</table>"
                  + (f"<p class='petit'>{E(ref_ef.phrase_reference(e['reference'], e['efficacite']['hypothese']))} Écart = kWh réels − kWh attendus.</p>"
                     if e.get("reference") else ""))
